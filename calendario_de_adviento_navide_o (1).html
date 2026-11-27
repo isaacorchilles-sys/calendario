@@ -1,0 +1,1356 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Calendario de Adviento Mágico</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Mountains of Christmas & Nunito -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Mountains+of+Christmas:wght@700&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+    <!-- Canvas Confetti para el efecto festivo -->
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    
+    <style>
+        /* Estilos personalizados para tipografía, animación 3D de puertas y nieve */
+        body {
+            font-family: 'Nunito', sans-serif;
+            background: radial-gradient(circle at top, #1b4332 0%, #081c15 60%, #040d0a 100%);
+            min-height: 100vh;
+            overflow-x: hidden;
+            color: #fff8eb;
+        }
+
+        .font-christmas {
+            font-family: 'Mountains of Christmas', cursive;
+        }
+
+        /* Lienzo de nieve fijo al fondo */
+        #snow-canvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 1;
+        }
+
+        /* Perspectiva 3D para las casillas */
+        .door-container {
+            perspective: 1000px;
+            aspect-ratio: 1 / 1;
+        }
+
+        .door-card {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            border-radius: 1rem;
+            box-shadow: inset 0 0 20px rgba(0, 0, 0, 0.7), 0 8px 16px rgba(0, 0, 0, 0.4);
+            background: linear-gradient(145deg, #2d1418, #1a090c);
+            border: 2px solid #d4af37;
+            overflow: hidden;
+        }
+
+        /* Interior de la puerta (revelado al abrir) */
+        .door-interior {
+            position: absolute;
+            inset: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 0.75rem;
+            text-align: center;
+            background: radial-gradient(circle, #fff3d6 0%, #f3d59b 100%);
+            color: #4a151b;
+            cursor: pointer;
+            transition: transform 0.2s ease;
+        }
+
+        .door-interior:hover {
+            transform: scale(1.03);
+        }
+
+        /* Hoja de la puerta que gira */
+        .door-front {
+            position: absolute;
+            inset: 0;
+            transform-origin: left center;
+            transition: transform 0.85s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.85s ease;
+            transform-style: preserve-3d;
+            border-radius: 0.85rem;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            user-select: none;
+            z-index: 10;
+            box-shadow: 2px 0 10px rgba(0, 0, 0, 0.5);
+        }
+
+        /* Patrones de colores navideños para las puertas */
+        .door-red {
+            background: linear-gradient(135deg, #9b1b26 0%, #680d15 100%);
+            border: 2px solid #e6c25b;
+        }
+
+        .door-green {
+            background: linear-gradient(135deg, #1e5631 0%, #10331c 100%);
+            border: 2px solid #e6c25b;
+        }
+
+        .door-gold {
+            background: linear-gradient(135deg, #c59b27 0%, #8c680d 100%);
+            border: 2px solid #fff3d6;
+        }
+
+        .door-special {
+            background: radial-gradient(circle at center, #d4af37 0%, #9b1b26 85%);
+            border: 3px solid #fff8eb;
+            box-shadow: 0 0 20px rgba(212, 175, 55, 0.6);
+        }
+
+        /* Detalle decorativo interior en la puerta cerrada */
+        .door-front::before {
+            content: '';
+            position: absolute;
+            inset: 6px;
+            border: 1px dashed rgba(255, 243, 214, 0.45);
+            border-radius: 0.6rem;
+            pointer-events: none;
+        }
+
+        /* Pomo de la puerta */
+        .door-knob {
+            position: absolute;
+            right: 10px;
+            top: 50%;
+            transform: translateY(-50%);
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background: radial-gradient(circle at 30% 30%, #fff8eb, #d4af37 60%, #7a5901);
+            box-shadow: 0 2px 4px rgba(0,0,0,0.6);
+        }
+
+        /* Estado abierto de la puerta */
+        .door-container.is-open .door-front {
+            transform: rotateY(-125deg);
+            pointer-events: none;
+            box-shadow: -8px 4px 15px rgba(0, 0, 0, 0.6);
+        }
+
+        /* Efecto hover en puerta cerrada */
+        .door-container:not(.is-open):hover .door-front {
+            transform: rotateY(-12deg) scale(1.02);
+            filter: brightness(1.1);
+        }
+
+        /* Animación de entrada del modal */
+        @keyframes modalPop {
+            0% { opacity: 0; transform: scale(0.85) translateY(20px); }
+            100% { opacity: 1; transform: scale(1) translateY(0); }
+        }
+
+        .modal-animate {
+            animation: modalPop 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+
+        /* Brillo dorado sutil */
+        .gold-glow {
+            text-shadow: 0 2px 10px rgba(212, 175, 55, 0.6);
+        }
+    </style>
+</head>
+<body class="relative antialiased selection:bg-amber-400 selection:text-red-950">
+
+    <!-- Lienzo de efecto de nieve -->
+    <canvas id="snow-canvas"></canvas>
+
+    <!-- Contenedor principal -->
+    <div class="relative z-10 max-w-6xl mx-auto px-4 py-8 sm:py-12">
+        
+        <!-- Encabezado festivo -->
+        <header class="text-center mb-8 sm:mb-10">
+            <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-red-900/70 border border-amber-400/50 text-amber-200 text-xs sm:text-sm font-bold tracking-wider uppercase mb-3 shadow-lg backdrop-blur-sm">
+                <span>🎄</span> Cuenta atrás hacia la Navidad <span>✨</span>
+            </div>
+            <h1 class="font-christmas text-5xl sm:text-6xl md:text-7xl font-bold text-amber-300 gold-glow tracking-wide mb-3">
+                Calendario de Adviento
+            </h1>
+            <p class="max-w-2xl mx-auto text-emerald-100/90 text-base sm:text-lg leading-relaxed">
+                Abre una puerta cada día del 1 al 24 de diciembre para descubrir chistes, curiosidades, recetas rápidas, actividades festivas y mensajes llenos de espíritu navideño.
+            </p>
+
+            <!-- Barra de progreso y controles de demostración -->
+            <div class="mt-6 flex flex-col lg:flex-row items-center justify-between gap-4 bg-emerald-950/80 border border-amber-500/35 p-4 rounded-2xl max-w-4xl mx-auto backdrop-blur-md shadow-xl">
+                <!-- Contador de puertas abiertas -->
+                <div class="flex items-center gap-3 w-full lg:w-auto justify-center">
+                    <div class="text-left">
+                        <span class="text-xs uppercase tracking-wider text-amber-300/80 block font-bold">Progreso</span>
+                        <span id="progress-text" class="text-lg font-extrabold text-white">0 / 24 abiertas</span>
+                    </div>
+                    <div class="w-28 h-3 bg-black/50 rounded-full overflow-hidden border border-amber-400/30">
+                        <div id="progress-bar" class="h-full bg-gradient-to-r from-red-500 via-amber-400 to-emerald-400 transition-all duration-500" style="width: 0%"></div>
+                    </div>
+                </div>
+
+                <div class="h-6 w-px bg-amber-500/20 hidden lg:block"></div>
+
+                <!-- Botones de control y edición -->
+                <div class="flex flex-wrap items-center justify-center gap-2.5">
+                    <button id="btn-configure" class="px-4 py-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-700 hover:from-emerald-500 hover:to-teal-600 border border-emerald-300/40 text-white font-extrabold text-xs sm:text-sm shadow-md transition-all active:scale-95 flex items-center gap-1.5 cursor-pointer">
+                        <span>⚙️</span> Configurar casillas
+                    </button>
+                    <button id="btn-open-all" class="px-4 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-yellow-600 hover:from-amber-400 hover:to-yellow-500 text-red-950 font-extrabold text-xs sm:text-sm shadow-md hover:shadow-amber-500/25 transition-all active:scale-95 flex items-center gap-1.5 cursor-pointer">
+                        <span>🎁</span> Abrir todas
+                    </button>
+                    <button id="btn-reset" class="px-4 py-2 rounded-xl bg-red-900/90 hover:bg-red-800 border border-red-500/40 text-amber-100 font-bold text-xs sm:text-sm shadow-md transition-all active:scale-95 flex items-center gap-1.5 cursor-pointer">
+                        <span>🔄</span> Reiniciar puertas
+                    </button>
+                </div>
+            </div>
+        </header>
+
+        <!-- Cuadrícula de las 24 puertas -->
+        <main>
+            <div id="calendar-grid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4 sm:gap-5">
+                <!-- Las 24 puertas se generan dinámicamente con JavaScript -->
+            </div>
+        </main>
+
+        <!-- Pie de página -->
+        <footer class="mt-12 text-center text-emerald-200/70 text-xs sm:text-sm">
+            <p>Haz clic en el icono ✏️ de cualquier casilla o en <strong>Configurar casillas</strong> para asignar tus propias páginas web. ¡Felices Fiestas! 🌟</p>
+        </footer>
+    </div>
+
+    <!-- Toast de notificación rápida -->
+    <div id="toast-notification" class="fixed bottom-5 right-5 z-[60] hidden items-center gap-2.5 px-5 py-3 rounded-2xl bg-emerald-900 text-amber-100 border-2 border-amber-400 shadow-2xl text-sm font-bold transition-all">
+        <span id="toast-icon">✅</span>
+        <span id="toast-message">Cambios guardados</span>
+    </div>
+
+    <!-- Modal de Sorpresa Navideña / Enlace Web -->
+    <div id="surprise-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/75 backdrop-blur-sm" role="dialog" aria-modal="true">
+        <div id="surprise-modal-box" class="relative w-full max-w-xl rounded-3xl bg-gradient-to-b from-[#fffaf0] to-[#f7e7c4] text-stone-900 border-4 border-amber-500 shadow-2xl p-6 sm:p-8 modal-animate overflow-hidden max-h-[92vh] flex flex-col">
+            
+            <!-- Adorno superior -->
+            <div class="absolute -top-6 -right-6 text-7xl opacity-15 pointer-events-none select-none">❄️</div>
+            <div class="absolute -bottom-6 -left-6 text-7xl opacity-15 pointer-events-none select-none">🎄</div>
+
+            <!-- Cabecera del modal -->
+            <div class="flex items-center justify-between mb-3 shrink-0">
+                <span id="modal-badge" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider bg-red-700 text-amber-100 shadow-sm">
+                    Día 1 • Sorpresa
+                </span>
+                <div class="flex items-center gap-2">
+                    <button id="modal-edit-day-btn" title="Editar esta casilla" class="px-3 py-1 rounded-full bg-amber-900/10 hover:bg-amber-500/30 text-stone-800 text-xs font-bold flex items-center gap-1 transition-colors cursor-pointer">
+                        ✏️ Editar
+                    </button>
+                    <button id="modal-close-x" aria-label="Cerrar ventana" class="w-9 h-9 rounded-full bg-amber-900/10 hover:bg-red-700 hover:text-white text-stone-700 flex items-center justify-center font-bold transition-colors cursor-pointer">
+                        ✕
+                    </button>
+                </div>
+            </div>
+
+            <!-- Contenido desplazable del modal -->
+            <div class="overflow-y-auto pr-1 space-y-4">
+                <!-- Icono y Título -->
+                <div class="text-center mt-2">
+                    <div id="modal-icon" class="text-5xl sm:text-6xl mb-2 drop-shadow-md">🎅</div>
+                    <h2 id="modal-title" class="font-christmas text-3xl sm:text-4xl font-bold text-red-800 leading-tight">
+                        Título de la sorpresa
+                    </h2>
+                </div>
+
+                <!-- Mensaje o descripción -->
+                <div class="bg-white/85 border border-amber-400/60 rounded-2xl p-4 sm:p-5 shadow-inner">
+                    <p id="modal-content" class="text-stone-800 text-base sm:text-lg leading-relaxed text-center font-medium">
+                        Aquí aparecerá el contenido mágico del día.
+                    </p>
+                </div>
+
+                <!-- Sección de Página Web configurada (visible si tiene URL) -->
+                <div id="modal-web-section" class="hidden space-y-3">
+                    <div class="bg-emerald-950/5 border border-emerald-700/25 rounded-2xl p-4 text-center">
+                        <span class="text-[11px] font-extrabold uppercase tracking-wider text-emerald-800 block mb-1">Enlace web asignado</span>
+                        <p id="modal-url-display" class="text-xs sm:text-sm font-mono text-emerald-900 break-all bg-white/90 px-3 py-1.5 rounded-lg border border-emerald-200 mb-3">
+                            https://ejemplo.com
+                        </p>
+                        
+                        <div class="flex flex-wrap items-center justify-center gap-2.5">
+                            <a id="modal-open-link" href="#" target="_blank" rel="noopener noreferrer" class="px-6 py-3 rounded-2xl bg-gradient-to-r from-emerald-600 to-green-700 hover:from-emerald-500 hover:to-green-600 text-white font-extrabold text-sm sm:text-base shadow-lg hover:shadow-emerald-600/30 transition-all active:scale-95 inline-flex items-center gap-2">
+                                <span>Abrir página web</span> <span>🔗</span>
+                            </a>
+                            <button id="modal-toggle-preview" type="button" class="px-4 py-3 rounded-2xl bg-amber-200/80 hover:bg-amber-300 text-amber-950 font-bold text-xs sm:text-sm border border-amber-400 transition-all cursor-pointer">
+                                👁️ Previsualizar aquí
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Contenedor de previsualización Iframe opcional -->
+                    <div id="modal-iframe-wrapper" class="hidden rounded-2xl overflow-hidden border-2 border-amber-500 bg-white shadow-md">
+                        <div class="bg-stone-800 text-amber-100 text-xs px-3 py-2 flex items-center justify-between">
+                            <span>Vista previa integrada (algunas webs bloquean iframes por seguridad)</span>
+                            <button id="modal-close-preview" type="button" class="text-amber-300 hover:text-white font-bold cursor-pointer">Ocultar</button>
+                        </div>
+                        <iframe id="modal-iframe" src="about:blank" title="Vista previa de la página web" class="w-full h-64 sm:h-80 border-0 bg-white" loading="lazy" sandbox="allow-scripts allow-same-origin allow-forms allow-popups"></iframe>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Botón de cierre inferior -->
+            <div class="text-center mt-5 pt-2 border-t border-amber-900/10 shrink-0">
+                <button id="modal-close-btn" class="w-full sm:w-auto px-7 py-2.5 rounded-2xl bg-gradient-to-r from-red-700 to-red-800 hover:from-red-600 hover:to-red-700 text-amber-100 font-extrabold text-sm sm:text-base shadow-lg transition-all active:scale-95 cursor-pointer">
+                    Volver al calendario ✨
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal de Configuración / Edición de las 24 Casillas -->
+    <div id="config-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-3 sm:p-5 bg-black/80 backdrop-blur-md" role="dialog" aria-modal="true">
+        <div class="relative w-full max-w-4xl rounded-3xl bg-[#0f291e] text-amber-50 border-2 border-amber-400 shadow-2xl flex flex-col max-h-[92vh] modal-animate overflow-hidden">
+            
+            <!-- Cabecera del panel de configuración -->
+            <div class="p-5 sm:p-6 bg-gradient-to-r from-red-950 via-[#1b3b2b] to-red-950 border-b border-amber-400/30 flex items-center justify-between gap-4 shrink-0">
+                <div>
+                    <h2 class="font-christmas text-3xl sm:text-4xl font-bold text-amber-300">⚙️ Configurar Páginas Web por Casilla</h2>
+                    <p class="text-xs sm:text-sm text-emerald-100/85 mt-0.5">Asigna una URL, título y mensaje a cada día del 1 al 24. Si dejas un día vacío, mostrará la sorpresa navideña por defecto.</p>
+                </div>
+                <button id="config-close-x" aria-label="Cerrar configuración" class="w-10 h-10 rounded-full bg-white/10 hover:bg-red-600 text-white flex items-center justify-center font-bold transition-colors shrink-0 cursor-pointer">
+                    ✕
+                </button>
+            </div>
+
+            <!-- Barra de herramientas: Exportar / Importar / Compartir / Limpiar -->
+            <div class="px-5 py-3 bg-black/30 border-b border-amber-400/20 flex flex-wrap items-center justify-between gap-2 text-xs shrink-0">
+                <div class="flex flex-wrap items-center gap-2">
+                    <button id="btn-export-json" type="button" class="px-3 py-1.5 rounded-lg bg-emerald-800 hover:bg-emerald-700 border border-emerald-500/40 text-emerald-100 font-bold transition-colors cursor-pointer">
+                        📥 Exportar JSON
+                    </button>
+                    <label class="px-3 py-1.5 rounded-lg bg-emerald-800 hover:bg-emerald-700 border border-emerald-500/40 text-emerald-100 font-bold transition-colors cursor-pointer">
+                        📤 Importar JSON
+                        <input id="input-import-json" type="file" accept=".json,application/json" class="hidden">
+                    </label>
+                    <button id="btn-share-url" type="button" class="px-3 py-1.5 rounded-lg bg-amber-600/90 hover:bg-amber-500 text-red-950 font-extrabold transition-colors cursor-pointer">
+                        🔗 Copiar enlace compartible
+                    </button>
+                </div>
+                <button id="btn-clear-custom" type="button" class="px-3 py-1.5 rounded-lg bg-red-950/80 hover:bg-red-800 border border-red-500/30 text-red-200 font-bold transition-colors cursor-pointer">
+                    🗑️ Borrar enlaces personalizados
+                </button>
+            </div>
+
+            <!-- Lista desplazable de los 24 días -->
+            <div id="config-days-list" class="p-4 sm:p-6 overflow-y-auto space-y-4 flex-1">
+                <!-- Se genera dinámicamente con los 24 formularios -->
+            </div>
+
+            <!-- Pie del modal de configuración con botón Guardar -->
+            <div class="p-4 sm:p-5 bg-black/40 border-t border-amber-400/30 flex flex-col sm:flex-row items-center justify-between gap-3 shrink-0">
+                <span id="config-status-info" class="text-xs text-emerald-200/80">
+                    Los enlaces se guardan localmente en este navegador.
+                </span>
+                <div class="flex items-center gap-3 w-full sm:w-auto justify-end">
+                    <button id="config-cancel-btn" type="button" class="px-5 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-amber-100 font-bold text-sm transition-colors cursor-pointer">
+                        Cancelar
+                    </button>
+                    <button id="config-save-btn" type="button" class="px-6 py-2.5 rounded-xl bg-gradient-to-r from-amber-400 to-yellow-500 hover:from-amber-300 hover:to-yellow-400 text-red-950 font-extrabold text-sm shadow-lg transition-all active:scale-95 cursor-pointer">
+                        💾 Guardar cambios
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal de Confirmación para Reiniciar Puertas Abiertas -->
+    <div id="reset-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/75 backdrop-blur-sm" role="dialog" aria-modal="true">
+        <div class="relative w-full max-w-md rounded-3xl bg-[#163020] text-amber-50 border-2 border-amber-400 shadow-2xl p-6 sm:p-7 modal-animate text-center">
+            <div class="text-5xl mb-3">🔄</div>
+            <h3 class="font-christmas text-3xl font-bold text-amber-300 mb-2">¿Cerrar todas las puertas?</h3>
+            <p class="text-emerald-100/90 text-sm sm:text-base mb-6">
+                Todas las puertas volverán a cerrarse para reiniciar la cuenta atrás. <strong>Tus páginas web configuradas se mantendrán intactas.</strong>
+            </p>
+            <div class="flex items-center justify-center gap-3">
+                <button id="cancel-reset-btn" class="px-5 py-2.5 rounded-xl bg-emerald-900 hover:bg-emerald-800 border border-emerald-600/50 text-emerald-100 font-bold text-sm transition-all cursor-pointer">
+                    Cancelar
+                </button>
+                <button id="confirm-reset-btn" class="px-5 py-2.5 rounded-xl bg-red-600 hover:bg-red-500 text-white font-extrabold text-sm shadow-lg transition-all cursor-pointer">
+                    Sí, cerrar puertas
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * Datos de las 24 sorpresas navideñas por defecto en español.
+         */
+        const DEFAULT_SURPRISES = [
+            {
+                day: 1,
+                category: "Mensaje Positivo",
+                icon: "✨",
+                title: "¡Comienza la magia!",
+                content: "Hoy empieza diciembre. Dedica unos minutos a pensar en tres cosas bonitas que te gustaría disfrutar este mes con calma y alegría."
+            },
+            {
+                day: 2,
+                category: "Chiste Navideño",
+                icon: "⛄",
+                title: "Humor bajo cero",
+                content: "¿Qué le dice un muñeco de nieve a otro? — ¡Oye, qué raro, a mí también me huele a zanahoria!"
+            },
+            {
+                day: 3,
+                category: "Curiosidad",
+                icon: "🎄",
+                title: "El origen del árbol",
+                content: "La tradición de decorar árboles perennes en invierno comenzó hace siglos en el norte de Europa como símbolo de vida y esperanza frente al frío."
+            },
+            {
+                day: 4,
+                category: "Receta Rápida",
+                icon: "☕",
+                title: "Chocolate caliente especiado",
+                content: "Calienta una taza de leche con cacao puro, una pizca de canela, un toque de vainilla y un cuadradito de chocolate negro. ¡Listo en 3 minutos!"
+            },
+            {
+                day: 5,
+                category: "Actividad Festiva",
+                icon: "🎶",
+                title: "Banda sonora navideña",
+                content: "Pon tu lista de villancicos o música invernal favorita mientras preparas la cena o ordenas tu escritorio."
+            },
+            {
+                day: 6,
+                category: "Curiosidad",
+                icon: "🦌",
+                title: "Los renos de Papá Noel",
+                content: "¿Sabías que tanto los renos machos como las hembras tienen astas? Además, los machos pierden las suyas a principios de invierno, así que los renos del trineo probablemente sean hembras."
+            },
+            {
+                day: 7,
+                category: "Chiste Navideño",
+                icon: "🎅",
+                title: "Consulta en el Polo Norte",
+                content: "¿Qué se toma Papá Noel cuando tiene fiebre? — ¡Un 'Santal' 500!"
+            },
+            {
+                day: 8,
+                category: "Mensaje Positivo",
+                icon: "🕯️",
+                title: "Luz en los pequeños detalles",
+                content: "A veces los mejores regalos no caben en una caja: una buena charla, una sonrisa sincera o un abrazo a tiempo."
+            },
+            {
+                day: 9,
+                category: "Receta Rápida",
+                icon: "🍎",
+                title: "Manzana asada al microondas",
+                content: "Quita el corazón a una manzana, rellénala con una cucharadita de miel, nueces picadas y canela, y caliéntala 3 minutos en el microondas."
+            },
+            {
+                day: 10,
+                category: "Actividad Festiva",
+                icon: "✂️",
+                title: "Copos de nieve de papel",
+                content: "Dobla un folio cuadrado en triángulo varias veces y haz pequeños cortes en los bordes. Al desplegarlo tendrás un copo de nieve único para decorar la ventana."
+            },
+            {
+                day: 11,
+                category: "Curiosidad",
+                icon: "🎵",
+                title: "Un villancico espacial",
+                content: "'Jingle Bells' fue la primera canción emitida desde el espacio: los astronautas de la nave Gemini 6 la tocaron con armónica y cascabeles en diciembre de 1965."
+            },
+            {
+                day: 12,
+                category: "Chiste Navideño",
+                icon: "🐧",
+                title: "En el Polo",
+                content: "¿Qué hace un pingüino en medio del desierto? — ¡Estar más perdido que Papá Noel en agosto!"
+            },
+            {
+                day: 13,
+                category: "Actividad Festiva",
+                icon: "🎬",
+                title: "Noche de cine clásico",
+                content: "Prepara palomitas, ponte una manta calentita y disfruta hoy de tu película navideña favorita."
+            },
+            {
+                day: 14,
+                category: "Mensaje Positivo",
+                icon: "⭐",
+                title: "Tu brillo propio",
+                content: "Recuerda celebrar tus pequeños logros de este año. Has superado más retos de los que imaginas."
+            },
+            {
+                day: 15,
+                category: "Receta Rápida",
+                icon: "🍊",
+                title: "Aroma navideño natural",
+                content: "Hierve a fuego muy lento en un cazo con agua unas rodajas de naranja, dos ramas de canela y unos clavos de olor. Tu casa olerá a pastelería navideña al instante."
+            },
+            {
+                day: 16,
+                category: "Chiste Navideño",
+                icon: "🎁",
+                title: "Regalo inesperado",
+                content: "— Papá, ¿qué me vas a regalar por Navidad? — ¿Ves ese coche rojo aparcado ahí enfrente? — ¡Sí, qué pasada! — Pues una bufanda exactamente de ese mismo color."
+            },
+            {
+                day: 17,
+                category: "Curiosidad",
+                icon: "🕷️",
+                title: "La araña de la suerte",
+                content: "En Ucrania es tradicional esconder una araña artificial entre las ramas del árbol de Navidad. Según la leyenda, encontrarla trae buena suerte para todo el año nuevo."
+            },
+            {
+                day: 18,
+                category: "Actividad Festiva",
+                icon: "💌",
+                title: "Mensaje sorpresa",
+                content: "Escribe un mensaje bonito o envía una nota de voz a un amigo o familiar con quien hace tiempo que no hablas para desearle felices fiestas."
+            },
+            {
+                day: 19,
+                category: "Receta Rápida",
+                icon: "🍪",
+                title: "Galletas de 3 ingredientes",
+                content: "Mezcla 1 plátano maduro machacado, 1 taza de copos de avena y un puñado de chispas de chocolate con canela. Hornea 12 minutos a 180 °C."
+            },
+            {
+                day: 20,
+                category: "Chiste Navideño",
+                icon: "❄️",
+                title: "Deporte invernal",
+                content: "¿Cuál es el deporte favorito de los muñecos de nieve? — ¡El 'esquí-mo'!"
+            },
+            {
+                day: 21,
+                category: "Curiosidad",
+                icon: "☀️",
+                title: "Solsticio de invierno",
+                content: "Alrededor del 21 de diciembre llega el solsticio de invierno en el hemisferio norte: el día más corto del año. ¡A partir de mañana los días empiezan a alargarse poco a poco!"
+            },
+            {
+                day: 22,
+                category: "Actividad Festiva",
+                icon: "🚶",
+                title: "Paseo bajo las luces",
+                content: "Sal a dar un paseo tranquilo al anochecer para admirar las luces navideñas de las calles y los escaparates decorados de tu ciudad o barrio."
+            },
+            {
+                day: 23,
+                category: "Mensaje Positivo",
+                icon: "❤️",
+                title: "Casi en la meta",
+                content: "Mañana es Nochebuena. Respira hondo, deja a un lado las prisas y prepárate para disfrutar de la ilusión como cuando eras niño."
+            },
+            {
+                day: 24,
+                category: "Gran Sorpresa Final",
+                icon: "🎄",
+                title: "¡Feliz Nochebuena y Feliz Navidad!",
+                content: "Has llegado al día 24. Que la paz, la alegría, las risas y los buenos deseos iluminen tu hogar esta noche y durante todo el próximo año. ¡Felices Fiestas!"
+            }
+        ];
+
+        // Claves de almacenamiento en localStorage
+        const STORAGE_PROGRESS_KEY = 'calendario_adviento_progreso_v2';
+        const STORAGE_CUSTOM_KEY = 'calendario_adviento_custom_links_v1';
+
+        // Estado global
+        let openedDoors = [];
+        // Objeto mapeado por día { "1": { url: "...", title: "...", message: "..." }, ... }
+        let customDoors = {};
+        let currentModalDay = null;
+
+        // Referencias al DOM
+        const calendarGrid = document.getElementById('calendar-grid');
+        const progressText = document.getElementById('progress-text');
+        const progressBar = document.getElementById('progress-bar');
+        
+        // Toast
+        const toastEl = document.getElementById('toast-notification');
+        const toastIcon = document.getElementById('toast-icon');
+        const toastMessage = document.getElementById('toast-message');
+        let toastTimeout = null;
+
+        // Modal de sorpresa / web
+        const surpriseModal = document.getElementById('surprise-modal');
+        const modalBadge = document.getElementById('modal-badge');
+        const modalIcon = document.getElementById('modal-icon');
+        const modalTitle = document.getElementById('modal-title');
+        const modalContent = document.getElementById('modal-content');
+        const modalWebSection = document.getElementById('modal-web-section');
+        const modalUrlDisplay = document.getElementById('modal-url-display');
+        const modalOpenLink = document.getElementById('modal-open-link');
+        const modalTogglePreview = document.getElementById('modal-toggle-preview');
+        const modalIframeWrapper = document.getElementById('modal-iframe-wrapper');
+        const modalIframe = document.getElementById('modal-iframe');
+        const modalClosePreview = document.getElementById('modal-close-preview');
+        const modalEditDayBtn = document.getElementById('modal-edit-day-btn');
+        const modalCloseX = document.getElementById('modal-close-x');
+        const modalCloseBtn = document.getElementById('modal-close-btn');
+
+        // Modal de configuración
+        const btnConfigure = document.getElementById('btn-configure');
+        const configModal = document.getElementById('config-modal');
+        const configCloseX = document.getElementById('config-close-x');
+        const configCancelBtn = document.getElementById('config-cancel-btn');
+        const configSaveBtn = document.getElementById('config-save-btn');
+        const configDaysList = document.getElementById('config-days-list');
+        const configStatusInfo = document.getElementById('config-status-info');
+        const btnExportJson = document.getElementById('btn-export-json');
+        const inputImportJson = document.getElementById('input-import-json');
+        const btnShareUrl = document.getElementById('btn-share-url');
+        const btnClearCustom = document.getElementById('btn-clear-custom');
+
+        // Modal de reinicio y botones principales
+        const btnOpenAll = document.getElementById('btn-open-all');
+        const btnReset = document.getElementById('btn-reset');
+        const resetModal = document.getElementById('reset-modal');
+        const cancelResetBtn = document.getElementById('cancel-reset-btn');
+        const confirmResetBtn = document.getElementById('confirm-reset-btn');
+
+        /**
+         * Muestra una notificación flotante temporal.
+         */
+        function showToast(message, icon = '✅') {
+            toastMessage.textContent = message;
+            toastIcon.textContent = icon;
+            toastEl.classList.remove('hidden');
+            toastEl.classList.add('flex');
+
+            if (toastTimeout) clearTimeout(toastTimeout);
+            toastTimeout = setTimeout(() => {
+                toastEl.classList.add('hidden');
+                toastEl.classList.remove('flex');
+            }, 3200);
+        }
+
+        /**
+         * Normaliza y valida una URL asegurando que empiece por http:// o https://.
+         * Devuelve cadena vacía si no es válida o está vacía.
+         */
+        function normalizeUrl(rawUrl) {
+            if (!rawUrl || typeof rawUrl !== 'string') return '';
+            let trimmed = rawUrl.trim();
+            if (!trimmed) return '';
+
+            // Si no tiene protocolo, añadir https:// automáticamente
+            if (!/^https?:\/\//i.test(trimmed)) {
+                trimmed = 'https://' + trimmed;
+            }
+
+            try {
+                const parsed = new URL(trimmed);
+                if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+                    return parsed.href;
+                }
+                return '';
+            } catch (e) {
+                return '';
+            }
+        }
+
+        /**
+         * Codifica y decodifica objetos JSON en Base64 compatible con UTF-8 para compartir en la URL.
+         */
+        function encodeConfigToBase64(obj) {
+            const jsonStr = JSON.stringify(obj);
+            const bytes = new TextEncoder().encode(jsonStr);
+            let binString = '';
+            bytes.forEach((b) => { binString += String.fromCharCode(b); });
+            return btoa(binString);
+        }
+
+        function decodeConfigFromBase64(base64Str) {
+            const binString = atob(base64Str);
+            const bytes = Uint8Array.from(binString, (c) => c.charCodeAt(0));
+            const jsonStr = new TextDecoder().decode(bytes);
+            return JSON.parse(jsonStr);
+        }
+
+        /**
+         * Carga progreso y configuraciones personalizadas desde localStorage o parámetros URL (?cfg=...).
+         */
+        function loadState() {
+            // 1. Cargar puertas abiertas
+            try {
+                const savedProgress = localStorage.getItem(STORAGE_PROGRESS_KEY);
+                if (savedProgress) {
+                    const parsed = JSON.parse(savedProgress);
+                    if (Array.isArray(parsed)) {
+                        openedDoors = parsed.filter(n => typeof n === 'number' && n >= 1 && n <= 24);
+                    }
+                }
+            } catch (e) {
+                console.warn('Error leyendo progreso:', e);
+                openedDoors = [];
+            }
+
+            // 2. Cargar enlaces personalizados desde localStorage
+            try {
+                const savedCustom = localStorage.getItem(STORAGE_CUSTOM_KEY);
+                if (savedCustom) {
+                    const parsed = JSON.parse(savedCustom);
+                    if (parsed && typeof parsed === 'object') {
+                        customDoors = parsed;
+                    }
+                }
+            } catch (e) {
+                console.warn('Error leyendo configuración personalizada:', e);
+                customDoors = {};
+            }
+
+            // 3. Comprobar si viene una configuración compartida en el parámetro ?cfg= de la URL
+            try {
+                const params = new URLSearchParams(window.location.search);
+                const sharedCfg = params.get('cfg');
+                if (sharedCfg) {
+                    const decoded = decodeConfigFromBase64(sharedCfg);
+                    if (decoded && typeof decoded === 'object') {
+                        customDoors = sanitizeCustomDoorsObject(decoded);
+                        saveCustomDoors();
+                        // Limpiar parámetro de la barra sin recargar para mantener URL limpia
+                        window.history.replaceState({}, document.title, window.location.pathname);
+                        setTimeout(() => showToast('¡Calendario personalizado cargado desde el enlace!', '🎁'), 400);
+                    }
+                }
+            } catch (e) {
+                console.warn('Parámetro cfg inválido en la URL:', e);
+            }
+        }
+
+        /**
+         * Limpia y valida el objeto de casillas personalizadas.
+         */
+        function sanitizeCustomDoorsObject(rawObj) {
+            const clean = {};
+            for (let day = 1; day <= 24; day++) {
+                const entry = rawObj[day] || rawObj[String(day)];
+                if (entry && typeof entry === 'object') {
+                    const validUrl = normalizeUrl(entry.url || '');
+                    const title = typeof entry.title === 'string' ? entry.title.trim() : '';
+                    const message = typeof entry.message === 'string' ? entry.message.trim() : '';
+                    if (validUrl || title || message) {
+                        clean[day] = { url: validUrl, title, message };
+                    }
+                }
+            }
+            return clean;
+        }
+
+        function saveProgress() {
+            try {
+                localStorage.setItem(STORAGE_PROGRESS_KEY, JSON.stringify(openedDoors));
+            } catch (e) {
+                console.warn('No se pudo guardar progreso:', e);
+            }
+        }
+
+        function saveCustomDoors() {
+            try {
+                localStorage.setItem(STORAGE_CUSTOM_KEY, JSON.stringify(customDoors));
+            } catch (e) {
+                console.warn('No se pudo guardar configuración:', e);
+            }
+        }
+
+        /**
+         * Obtiene los datos combinados (personalizados + respaldo por defecto) para un día.
+         */
+        function getDayData(day) {
+            const base = DEFAULT_SURPRISES[day - 1];
+            const custom = customDoors[day] || {};
+            const hasUrl = Boolean(custom.url);
+            const hasCustomText = Boolean(custom.title || custom.message);
+
+            return {
+                day: day,
+                hasUrl: hasUrl,
+                url: custom.url || '',
+                icon: hasUrl ? '🌐' : base.icon,
+                category: hasUrl ? 'Página Web Sorpresa' : (hasCustomText ? 'Nota Personalizada' : base.category),
+                title: custom.title || (hasUrl ? `Sorpresa Web del Día ${day}` : base.title),
+                content: custom.message || (hasUrl ? '¡Haz clic en el botón inferior para descubrir la página web preparada para hoy!' : base.content)
+            };
+        }
+
+        /**
+         * Actualiza el texto y la barra visual de progreso.
+         */
+        function updateProgressUI() {
+            const count = openedDoors.length;
+            const percentage = Math.round((count / 24) * 100);
+            progressText.textContent = `${count} / 24 abiertas`;
+            progressBar.style.width = `${percentage}%`;
+        }
+
+        /**
+         * Lanza confeti festivo en tonos rojos, verdes y dorados.
+         */
+        function triggerFestiveConfetti(isBig = false) {
+            if (typeof confetti !== 'function') return;
+
+            const colors = ['#d4af37', '#b91c1c', '#15803d', '#fef08a', '#ffffff'];
+            confetti({
+                particleCount: isBig ? 140 : 65,
+                spread: isBig ? 100 : 70,
+                origin: { y: 0.65 },
+                colors: colors,
+                disableForReducedMotion: true
+            });
+        }
+
+        /**
+         * Muestra el modal con la sorpresa o página web del día seleccionado.
+         */
+        function showSurpriseModal(day) {
+            currentModalDay = day;
+            const data = getDayData(day);
+
+            modalBadge.textContent = `Día ${data.day} • ${data.category}`;
+            modalIcon.textContent = data.icon;
+            modalTitle.textContent = data.title;
+            modalContent.textContent = data.content;
+
+            // Resetear estado del iframe de vista previa
+            modalIframeWrapper.classList.add('hidden');
+            modalIframe.src = 'about:blank';
+
+            if (data.hasUrl) {
+                modalWebSection.classList.remove('hidden');
+                modalUrlDisplay.textContent = data.url;
+                modalOpenLink.href = data.url;
+            } else {
+                modalWebSection.classList.add('hidden');
+                modalOpenLink.href = '#';
+            }
+
+            surpriseModal.classList.remove('hidden');
+            surpriseModal.classList.add('flex');
+        }
+
+        function closeSurpriseModal() {
+            surpriseModal.classList.add('hidden');
+            surpriseModal.classList.remove('flex');
+            modalIframe.src = 'about:blank';
+        }
+
+        /**
+         * Determina la clase de color decorativo para cada puerta según su número.
+         */
+        function getDoorThemeClass(day) {
+            if (day === 24) return 'door-special';
+            if (day % 3 === 0) return 'door-gold';
+            if (day % 2 === 0) return 'door-green';
+            return 'door-red';
+        }
+
+        /**
+         * Renderiza las 24 puertas en la cuadrícula del calendario.
+         */
+        function renderCalendar() {
+            calendarGrid.innerHTML = '';
+
+            for (let day = 1; day <= 24; day++) {
+                const isOpen = openedDoors.includes(day);
+                const themeClass = getDoorThemeClass(day);
+                const dayData = getDayData(day);
+
+                // Contenedor con perspectiva 3D
+                const doorContainer = document.createElement('div');
+                doorContainer.className = `door-container ${isOpen ? 'is-open' : ''}`;
+                doorContainer.dataset.day = day;
+
+                // Insignia si la casilla tiene URL personalizada configurada
+                const webBadgeHtml = dayData.hasUrl
+                    ? `<span title="Esta casilla tiene una página web asignada" class="absolute top-2 left-2 px-1.5 py-0.5 rounded-md bg-emerald-600/90 border border-amber-300/60 text-[10px] font-extrabold text-white shadow">🌐 WEB</span>`
+                    : '';
+
+                doorContainer.innerHTML = `
+                    <div class="door-card">
+                        <!-- Interior revelado al abrir -->
+                        <div class="door-interior" title="Haz clic para abrir el contenido del día ${day}">
+                            <span class="text-[11px] font-extrabold uppercase tracking-wider text-red-700/80">Día ${day}</span>
+                            <span class="text-3xl sm:text-4xl my-1 drop-shadow-sm">${dayData.icon}</span>
+                            <span class="text-xs font-bold text-stone-800 line-clamp-2 leading-tight px-1">${escapeHtml(dayData.title)}</span>
+                            <span class="mt-1.5 text-[10px] font-extrabold uppercase tracking-wide ${dayData.hasUrl ? 'text-white bg-emerald-700' : 'text-amber-900 bg-amber-300/70'} px-2.5 py-0.5 rounded-full shadow-sm">
+                                ${dayData.hasUrl ? 'Abrir web 🔗' : 'Ver sorpresa'}
+                            </span>
+                        </div>
+
+                        <!-- Puerta frontal animada -->
+                        <div class="door-front ${themeClass}" role="button" tabindex="0" aria-label="Abrir puerta del día ${day}">
+                            ${webBadgeHtml}
+                            <button type="button" class="edit-door-btn absolute top-2 right-2 w-7 h-7 rounded-full bg-black/35 hover:bg-amber-400 hover:text-red-950 text-amber-100 text-xs flex items-center justify-center transition-colors z-20 cursor-pointer" title="Configurar página web para el día ${day}" aria-label="Configurar día ${day}">
+                                ✏️
+                            </button>
+                            <span class="font-christmas text-4xl sm:text-5xl font-bold text-amber-50 drop-shadow-[0_2px_4px_rgba(0,0,0,0.6)]">
+                                ${day}
+                            </span>
+                            ${day === 24 ? '<span class="text-[10px] uppercase tracking-widest font-extrabold text-amber-200 mt-0.5">Nochebuena</span>' : ''}
+                            <div class="door-knob"></div>
+                        </div>
+                    </div>
+                `;
+
+                const frontEl = doorContainer.querySelector('.door-front');
+                const interiorEl = doorContainer.querySelector('.door-interior');
+                const editBtn = doorContainer.querySelector('.edit-door-btn');
+
+                // Botón rápido de lápiz en la esquina de la puerta
+                editBtn.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    openConfigModal(day);
+                });
+
+                // Acción al hacer clic en una puerta cerrada
+                const handleOpenDoor = () => {
+                    if (!openedDoors.includes(day)) {
+                        openedDoors.push(day);
+                        saveProgress();
+                        updateProgressUI();
+                        doorContainer.classList.add('is-open');
+                        
+                        triggerFestiveConfetti(day === 24);
+
+                        setTimeout(() => {
+                            showSurpriseModal(day);
+                        }, 460);
+                    } else {
+                        showSurpriseModal(day);
+                    }
+                };
+
+                frontEl.addEventListener('click', handleOpenDoor);
+                frontEl.addEventListener('keydown', (e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        handleOpenDoor();
+                    }
+                });
+
+                // Permitir volver a consultar la sorpresa o web haciendo clic en el interior
+                interiorEl.addEventListener('click', () => {
+                    triggerFestiveConfetti(false);
+                    showSurpriseModal(day);
+                });
+
+                calendarGrid.appendChild(doorContainer);
+            }
+
+            updateProgressUI();
+        }
+
+        /**
+         * Escapa caracteres HTML para evitar inyecciones en textos personalizados.
+         */
+        function escapeHtml(str) {
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#039;');
+        }
+
+        /**
+         * Abre el modal de configuración y renderiza los campos para los 24 días.
+         * Si se pasa `focusDay`, desplaza la vista y enfoca el campo URL de ese día.
+         */
+        function openConfigModal(focusDay = null) {
+            configDaysList.innerHTML = '';
+
+            for (let day = 1; day <= 24; day++) {
+                const existing = customDoors[day] || { url: '', title: '', message: '' };
+                const base = DEFAULT_SURPRISES[day - 1];
+
+                const row = document.createElement('div');
+                row.id = `config-row-${day}`;
+                row.className = `p-4 rounded-2xl border transition-all ${existing.url ? 'bg-emerald-900/45 border-amber-400/60' : 'bg-black/25 border-emerald-700/40'}`;
+
+                row.innerHTML = `
+                    <div class="flex flex-col md:flex-row md:items-center justify-between gap-2 mb-3">
+                        <div class="flex items-center gap-2.5">
+                            <span class="w-9 h-9 rounded-xl bg-red-800 border border-amber-400/60 font-christmas text-2xl font-bold text-amber-200 flex items-center justify-center shrink-0">
+                                ${day}
+                            </span>
+                            <div>
+                                <span class="font-extrabold text-amber-200 text-sm sm:text-base">Casilla del Día ${day}</span>
+                                <span class="text-xs text-emerald-200/70 block">Por defecto: ${escapeHtml(base.title)}</span>
+                            </div>
+                        </div>
+                        <span class="status-pill text-[11px] font-bold px-2.5 py-0.5 rounded-full self-start md:self-auto ${existing.url ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/40' : 'bg-white/5 text-stone-400'}">
+                            ${existing.url ? '🌐 Web configurada' : '🎄 Sorpresa por defecto'}
+                        </span>
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-12 gap-3">
+                        <div class="md:col-span-5">
+                            <label class="block text-[11px] font-bold uppercase tracking-wider text-amber-300/90 mb-1">URL de la página web</label>
+                            <input type="url" data-field="url" data-day="${day}" value="${escapeHtml(existing.url)}" placeholder="https://ejemplo.com" class="w-full px-3 py-2 rounded-xl bg-black/40 border border-emerald-600/50 focus:border-amber-400 focus:outline-none text-white text-sm placeholder-emerald-200/30">
+                        </div>
+                        <div class="md:col-span-3">
+                            <label class="block text-[11px] font-bold uppercase tracking-wider text-amber-300/90 mb-1">Título (opcional)</label>
+                            <input type="text" data-field="title" data-day="${day}" value="${escapeHtml(existing.title)}" placeholder="Ej. Vídeo sorpresa" class="w-full px-3 py-2 rounded-xl bg-black/40 border border-emerald-600/50 focus:border-amber-400 focus:outline-none text-white text-sm placeholder-emerald-200/30">
+                        </div>
+                        <div class="md:col-span-4">
+                            <label class="block text-[11px] font-bold uppercase tracking-wider text-amber-300/90 mb-1">Mensaje (opcional)</label>
+                            <input type="text" data-field="message" data-day="${day}" value="${escapeHtml(existing.message)}" placeholder="Ej. ¡Mira lo que he preparado!" class="w-full px-3 py-2 rounded-xl bg-black/40 border border-emerald-600/50 focus:border-amber-400 focus:outline-none text-white text-sm placeholder-emerald-200/30">
+                        </div>
+                    </div>
+                `;
+
+                configDaysList.appendChild(row);
+            }
+
+            const configuredCount = Object.values(customDoors).filter(d => d && d.url).length;
+            configStatusInfo.textContent = `${configuredCount} de 24 casillas tienen una página web asignada.`;
+
+            configModal.classList.remove('hidden');
+            configModal.classList.add('flex');
+
+            if (focusDay) {
+                const targetRow = document.getElementById(`config-row-${focusDay}`);
+                if (targetRow) {
+                    targetRow.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                    const urlInput = targetRow.querySelector('input[data-field="url"]');
+                    if (urlInput) setTimeout(() => urlInput.focus(), 200);
+                }
+            }
+        }
+
+        function closeConfigModal() {
+            configModal.classList.add('hidden');
+            configModal.classList.remove('flex');
+        }
+
+        /**
+         * Recoge los datos del formulario de configuración, valida URLs y guarda en localStorage.
+         */
+        function saveConfigurationFromModal() {
+            const newCustom = {};
+            let invalidUrls = [];
+
+            for (let day = 1; day <= 24; day++) {
+                const urlInput = configDaysList.querySelector(`input[data-day="${day}"][data-field="url"]`);
+                const titleInput = configDaysList.querySelector(`input[data-day="${day}"][data-field="title"]`);
+                const msgInput = configDaysList.querySelector(`input[data-day="${day}"][data-field="message"]`);
+
+                const rawUrl = urlInput ? urlInput.value.trim() : '';
+                const title = titleInput ? titleInput.value.trim() : '';
+                const message = msgInput ? msgInput.value.trim() : '';
+
+                let normalizedUrl = '';
+                if (rawUrl) {
+                    normalizedUrl = normalizeUrl(rawUrl);
+                    if (!normalizedUrl) {
+                        invalidUrls.push(day);
+                        urlInput.classList.add('border-red-500');
+                        continue;
+                    } else {
+                        urlInput.classList.remove('border-red-500');
+                    }
+                }
+
+                if (normalizedUrl || title || message) {
+                    newCustom[day] = {
+                        url: normalizedUrl,
+                        title: title,
+                        message: message
+                    };
+                }
+            }
+
+            if (invalidUrls.length > 0) {
+                showToast(`Revisa la URL de los días: ${invalidUrls.join(', ')}`, '⚠️');
+                return;
+            }
+
+            customDoors = newCustom;
+            saveCustomDoors();
+            renderCalendar();
+            closeConfigModal();
+            showToast('¡Configuración guardada correctamente!', '💾');
+        }
+
+        /**
+         * Exporta la configuración actual a un archivo JSON descargable.
+         */
+        function exportConfigToJson() {
+            const dataStr = JSON.stringify(customDoors, null, 2);
+            const blob = new Blob([dataStr], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'calendario-adviento-enlaces.json';
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            showToast('Archivo JSON exportado', '📥');
+        }
+
+        /**
+         * Importa un archivo JSON con las URLs configuradas.
+         */
+        function handleImportJson(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                try {
+                    const parsed = JSON.parse(e.target.result);
+                    if (!parsed || typeof parsed !== 'object') {
+                        throw new Error('Formato inválido');
+                    }
+                    customDoors = sanitizeCustomDoorsObject(parsed);
+                    saveCustomDoors();
+                    renderCalendar();
+                    openConfigModal();
+                    showToast('¡Enlaces importados con éxito!', '📤');
+                } catch (err) {
+                    showToast('El archivo JSON no tiene un formato válido', '❌');
+                } finally {
+                    inputImportJson.value = '';
+                }
+            };
+            reader.readAsText(file);
+        }
+
+        /**
+         * Genera una URL compartible con la configuración codificada y la copia al portapapeles.
+         */
+        function copyShareableLink() {
+            try {
+                // Guardar primero lo que esté escrito en los inputs actuales
+                const tempCustom = {};
+                for (let day = 1; day <= 24; day++) {
+                    const u = configDaysList.querySelector(`input[data-day="${day}"][data-field="url"]`)?.value.trim() || '';
+                    const t = configDaysList.querySelector(`input[data-day="${day}"][data-field="title"]`)?.value.trim() || '';
+                    const m = configDaysList.querySelector(`input[data-day="${day}"][data-field="message"]`)?.value.trim() || '';
+                    const norm = normalizeUrl(u);
+                    if (norm || t || m) {
+                        tempCustom[day] = { url: norm, title: t, message: m };
+                    }
+                }
+
+                const encoded = encodeConfigToBase64(tempCustom);
+                const shareUrl = `${window.location.origin}${window.location.pathname}?cfg=${encodeURIComponent(encoded)}`;
+
+                // Copiar al portapapeles usando textarea temporal compatible con iframes
+                const textArea = document.createElement('textarea');
+                textArea.value = shareUrl;
+                textArea.style.position = 'fixed';
+                textArea.style.opacity = '0';
+                document.body.appendChild(textArea);
+                textArea.select();
+                document.execCommand('copy');
+                document.body.removeChild(textArea);
+
+                showToast('¡Enlace compartible copiado al portapapeles!', '🔗');
+            } catch (e) {
+                showToast('No se pudo generar el enlace compartible', '⚠️');
+            }
+        }
+
+        /**
+         * Borra todos los enlaces personalizados de los inputs del formulario.
+         */
+        function clearAllCustomInputs() {
+            const inputs = configDaysList.querySelectorAll('input');
+            inputs.forEach(inp => { inp.value = ''; });
+            showToast('Campos limpiados. Pulsa "Guardar cambios" para confirmar.', '🧹');
+        }
+
+        /**
+         * Abre todas las puertas con animación escalonada.
+         */
+        function openAllDoors() {
+            const allContainers = document.querySelectorAll('.door-container');
+            openedDoors = Array.from({ length: 24 }, (_, i) => i + 1);
+            saveProgress();
+            updateProgressUI();
+
+            allContainers.forEach((container, index) => {
+                setTimeout(() => {
+                    container.classList.add('is-open');
+                }, index * 35);
+            });
+
+            triggerFestiveConfetti(true);
+        }
+
+        /**
+         * Reinicia únicamente el estado de puertas abiertas (conserva las URLs configuradas).
+         */
+        function resetCalendarDoors() {
+            openedDoors = [];
+            saveProgress();
+            renderCalendar();
+            resetModal.classList.add('hidden');
+            resetModal.classList.remove('flex');
+            showToast('Puertas cerradas. Tus enlaces siguen guardados.', '🔄');
+        }
+
+        // Eventos del modal de sorpresa / web
+        modalCloseX.addEventListener('click', closeSurpriseModal);
+        modalCloseBtn.addEventListener('click', closeSurpriseModal);
+        surpriseModal.addEventListener('click', (e) => {
+            if (e.target === surpriseModal) closeSurpriseModal();
+        });
+
+        modalEditDayBtn.addEventListener('click', () => {
+            const dayToEdit = currentModalDay;
+            closeSurpriseModal();
+            openConfigModal(dayToEdit);
+        });
+
+        modalTogglePreview.addEventListener('click', () => {
+            if (!currentModalDay) return;
+            const data = getDayData(currentModalDay);
+            if (!data.url) return;
+
+            if (modalIframeWrapper.classList.contains('hidden')) {
+                modalIframe.src = data.url;
+                modalIframeWrapper.classList.remove('hidden');
+            } else {
+                modalIframeWrapper.classList.add('hidden');
+                modalIframe.src = 'about:blank';
+            }
+        });
+
+        modalClosePreview.addEventListener('click', () => {
+            modalIframeWrapper.classList.add('hidden');
+            modalIframe.src = 'about:blank';
+        });
+
+        // Eventos del modal de configuración
+        btnConfigure.addEventListener('click', () => openConfigModal());
+        configCloseX.addEventListener('click', closeConfigModal);
+        configCancelBtn.addEventListener('click', closeConfigModal);
+        configSaveBtn.addEventListener('click', saveConfigurationFromModal);
+        btnExportJson.addEventListener('click', exportConfigToJson);
+        inputImportJson.addEventListener('change', handleImportJson);
+        btnShareUrl.addEventListener('click', copyShareableLink);
+        btnClearCustom.addEventListener('click', clearAllCustomInputs);
+
+        configModal.addEventListener('click', (e) => {
+            if (e.target === configModal) closeConfigModal();
+        });
+
+        // Eventos de botones principales y modal de reinicio
+        btnOpenAll.addEventListener('click', openAllDoors);
+        
+        btnReset.addEventListener('click', () => {
+            resetModal.classList.remove('hidden');
+            resetModal.classList.add('flex');
+        });
+
+        cancelResetBtn.addEventListener('click', () => {
+            resetModal.classList.add('hidden');
+            resetModal.classList.remove('flex');
+        });
+
+        confirmResetBtn.addEventListener('click', resetCalendarDoors);
+
+        resetModal.addEventListener('click', (e) => {
+            if (e.target === resetModal) {
+                resetModal.classList.add('hidden');
+                resetModal.classList.remove('flex');
+            }
+        });
+
+        // Cerrar modales con la tecla Escape
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') {
+                closeSurpriseModal();
+                closeConfigModal();
+                resetModal.classList.add('hidden');
+                resetModal.classList.remove('flex');
+            }
+        });
+
+        /**
+         * Sistema de partículas de nieve suave en Canvas.
+         */
+        function initSnowfall() {
+            const canvas = document.getElementById('snow-canvas');
+            const ctx = canvas.getContext('2d');
+            let width = window.innerWidth;
+            let height = window.innerHeight;
+            canvas.width = width;
+            canvas.height = height;
+
+            const snowflakeCount = Math.min(110, Math.floor(width / 12));
+            const snowflakes = [];
+
+            for (let i = 0; i < snowflakeCount; i++) {
+                snowflakes.push({
+                    x: Math.random() * width,
+                    y: Math.random() * height,
+                    radius: Math.random() * 3 + 1.2,
+                    speedY: Math.random() * 1.1 + 0.4,
+                    speedX: Math.random() * 0.6 - 0.3,
+                    opacity: Math.random() * 0.65 + 0.25
+                });
+            }
+
+            function drawSnow() {
+                ctx.clearRect(0, 0, width, height);
+
+                for (let i = 0; i < snowflakes.length; i++) {
+                    const flake = snowflakes[i];
+                    ctx.beginPath();
+                    ctx.arc(flake.x, flake.y, flake.radius, 0, Math.PI * 2);
+                    ctx.fillStyle = `rgba(255, 250, 240, ${flake.opacity})`;
+                    ctx.fill();
+
+                    // Actualizar posición
+                    flake.y += flake.speedY;
+                    flake.x += flake.speedX + Math.sin(flake.y * 0.01) * 0.3;
+
+                    // Reposicionar al salir de la pantalla
+                    if (flake.y > height) {
+                        flake.y = -5;
+                        flake.x = Math.random() * width;
+                    }
+                    if (flake.x > width) flake.x = 0;
+                    if (flake.x < 0) flake.x = width;
+                }
+
+                requestAnimationFrame(drawSnow);
+            }
+
+            window.addEventListener('resize', () => {
+                width = window.innerWidth;
+                height = window.innerHeight;
+                canvas.width = width;
+                canvas.height = height;
+            });
+
+            drawSnow();
+        }
+
+        // Inicialización al cargar la página
+        window.addEventListener('DOMContentLoaded', () => {
+            loadState();
+            renderCalendar();
+            initSnowfall();
+        });
+    </script>
+</body>
+</html>

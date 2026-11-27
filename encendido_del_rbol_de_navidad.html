@@ -1,0 +1,702 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Encendido Mágico del Árbol de Navidad</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Mountains+of+Christmas:wght@700&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+    <!-- Canvas Confetti para celebrar el encendido -->
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+
+    <style>
+        body {
+            font-family: 'Nunito', sans-serif;
+            background: radial-gradient(ellipse at bottom, #0f2942 0%, #071324 55%, #02060d 100%);
+            min-height: 100vh;
+            overflow-x: hidden;
+            color: #f8fafc;
+            transition: background 1.2s ease;
+        }
+
+        /* Fondo ligeramente más cálido cuando el árbol está encendido */
+        body.tree-lit {
+            background: radial-gradient(ellipse at 50% 65%, #1b3b36 0%, #0c1f33 50%, #030812 100%);
+        }
+
+        .font-christmas {
+            font-family: 'Mountains of Christmas', cursive;
+        }
+
+        /* Lienzo de nieve y destellos */
+        #snow-canvas {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 1;
+        }
+
+        /* Aura de luz ambiental detrás del árbol */
+        .tree-ambient-glow {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 320px;
+            height: 440px;
+            border-radius: 50%;
+            background: radial-gradient(circle, rgba(255, 215, 100, 0.32) 0%, rgba(239, 68, 68, 0.14) 45%, transparent 72%);
+            filter: blur(28px);
+            opacity: 0;
+            transition: opacity 1s ease, transform 1s ease;
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        .tree-lit .tree-ambient-glow {
+            opacity: 1;
+            transform: translate(-50%, -50%) scale(1.08);
+        }
+
+        /* Estilos de la estrella superior */
+        .star-top {
+            transform-origin: 200px 58px;
+            transition: filter 0.8s ease, fill 0.8s ease, transform 0.8s cubic-bezier(0.34, 1.56, 0.64, 1);
+            fill: #64748b;
+        }
+
+        .tree-lit .star-top {
+            fill: #fde047;
+            filter: drop-shadow(0 0 14px #facc15) drop-shadow(0 0 28px #fef08a);
+            animation: starPulse 2.4s infinite ease-in-out;
+        }
+
+        @keyframes starPulse {
+            0%, 100% { transform: scale(1) rotate(0deg); }
+            50% { transform: scale(1.12) rotate(6deg); }
+        }
+
+        /* Bombillas navideñas */
+        .bulb {
+            transition: fill 0.4s ease, opacity 0.4s ease, filter 0.4s ease;
+            fill: #334155;
+            opacity: 0.55;
+        }
+
+        .tree-lit .bulb {
+            opacity: 1;
+        }
+
+        /* Modos de iluminación */
+        .tree-lit[data-mode="twinkle"] .bulb-group-1 {
+            animation: bulbTwinkle 1.6s infinite alternate ease-in-out;
+        }
+        .tree-lit[data-mode="twinkle"] .bulb-group-2 {
+            animation: bulbTwinkle 1.6s infinite alternate-reverse ease-in-out 0.5s;
+        }
+        .tree-lit[data-mode="twinkle"] .bulb-group-3 {
+            animation: bulbTwinkle 1.6s infinite alternate ease-in-out 1s;
+        }
+
+        .tree-lit[data-mode="cascade"] .bulb-tier-1 { animation: cascadeGlow 2.4s infinite 0.0s; }
+        .tree-lit[data-mode="cascade"] .bulb-tier-2 { animation: cascadeGlow 2.4s infinite 0.4s; }
+        .tree-lit[data-mode="cascade"] .bulb-tier-3 { animation: cascadeGlow 2.4s infinite 0.8s; }
+        .tree-lit[data-mode="cascade"] .bulb-tier-4 { animation: cascadeGlow 2.4s infinite 1.2s; }
+        .tree-lit[data-mode="cascade"] .bulb-tier-5 { animation: cascadeGlow 2.4s infinite 1.6s; }
+
+        @keyframes bulbTwinkle {
+            0% { opacity: 0.45; transform: scale(0.92); }
+            100% { opacity: 1; transform: scale(1.15); }
+        }
+
+        @keyframes cascadeGlow {
+            0%, 100% { opacity: 0.4; }
+            35%, 65% { opacity: 1; filter: brightness(1.3); }
+        }
+
+        /* Guirnalda brillante */
+        .garland-wire {
+            stroke: #1e293b;
+            transition: stroke 0.8s ease, filter 0.8s ease;
+        }
+
+        .tree-lit .garland-wire {
+            stroke: #fcd34d;
+            filter: drop-shadow(0 0 6px rgba(252, 211, 77, 0.7));
+        }
+
+        /* Botón principal tipo interruptor festivo */
+        .power-btn {
+            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+        }
+        .tree-lit .power-btn {
+            box-shadow: 0 0 28px rgba(250, 204, 21, 0.55), 0 10px 25px -5px rgba(0, 0, 0, 0.5);
+        }
+
+        /* Suelo nevado */
+        .snow-ground {
+            background: radial-gradient(ellipse at top, #f1f5f9 0%, #cbd5e1 65%, #94a3b8 100%);
+            transition: box-shadow 1s ease;
+        }
+        .tree-lit .snow-ground {
+            box-shadow: 0 -10px 45px rgba(253, 224, 71, 0.22);
+        }
+    </style>
+</head>
+<body class="relative flex flex-col justify-between min-h-screen select-none">
+
+    <!-- Lienzo de nieve cayendo -->
+    <canvas id="snow-canvas"></canvas>
+
+    <!-- Cabecera -->
+    <header class="relative z-10 text-center pt-7 sm:pt-10 px-4">
+        <div id="status-badge" class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-slate-800/80 border border-slate-600/60 text-slate-300 text-xs sm:text-sm font-bold tracking-wider uppercase mb-2 backdrop-blur-md transition-all duration-700">
+            <span id="status-dot" class="w-2.5 h-2.5 rounded-full bg-slate-500"></span>
+            <span id="status-text">Árbol apagado • Noche tranquila</span>
+        </div>
+        <h1 class="font-christmas text-4xl sm:text-6xl font-bold text-amber-300 drop-shadow-[0_3px_12px_rgba(0,0,0,0.7)] tracking-wide">
+            Encendido del Árbol de Navidad
+        </h1>
+        <p id="subtitle-text" class="text-slate-300/90 text-sm sm:text-base max-w-lg mx-auto mt-1">
+            Pulsa el interruptor mágico para iluminar el árbol y llenar la noche de espíritu navideño.
+        </p>
+    </header>
+
+    <!-- Escenario central con el Árbol de Navidad SVG -->
+    <main class="relative z-10 flex-1 flex flex-col items-center justify-center px-4 my-2">
+        <div class="relative flex items-center justify-center w-full max-w-md">
+            <!-- Resplandor ambiental detrás del árbol -->
+            <div class="tree-ambient-glow"></div>
+
+            <!-- SVG del Árbol de Navidad -->
+            <svg id="christmas-tree-svg" viewBox="0 0 400 470" class="relative z-10 w-72 sm:w-80 md:w-96 h-auto drop-shadow-[0_20px_25px_rgba(0,0,0,0.75)]" role="img" aria-label="Árbol de Navidad interactivo">
+                <defs>
+                    <!-- Degradados para el follaje del pino -->
+                    <linearGradient id="treeGrad1" x1="0%" y1="0%" x2="100%" y2="100%">
+                        <stop offset="0%" stop-color="#15803d" />
+                        <stop offset="55%" stop-color="#166534" />
+                        <stop offset="100%" stop-color="#052e16" />
+                    </linearGradient>
+                    <linearGradient id="treeGrad2" x1="100%" y1="0%" x2="0%" y2="100%">
+                        <stop offset="0%" stop-color="#16a34a" />
+                        <stop offset="50%" stop-color="#15803d" />
+                        <stop offset="100%" stop-color="#064e3b" />
+                    </linearGradient>
+                    <!-- Degradado del tronco -->
+                    <linearGradient id="trunkGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+                        <stop offset="0%" stop-color="#451a03" />
+                        <stop offset="50%" stop-color="#78350f" />
+                        <stop offset="100%" stop-color="#290f02" />
+                    </linearGradient>
+                </defs>
+
+                <!-- Sombra en la nieve bajo el árbol -->
+                <ellipse cx="200" cy="436" rx="135" ry="18" fill="rgba(2, 6, 23, 0.55)" />
+
+                <!-- Tronco -->
+                <rect x="176" y="375" width="48" height="60" rx="6" fill="url(#trunkGrad)" />
+
+                <!-- Regalos decorativos al pie del árbol -->
+                <!-- Regalo izquierdo (Rojo y dorado) -->
+                <g transform="translate(95, 392)">
+                    <rect x="0" y="8" width="46" height="36" rx="4" fill="#b91c1c" />
+                    <rect x="-2" y="4" width="50" height="8" rx="2" fill="#dc2626" />
+                    <rect x="19" y="4" width="8" height="40" fill="#facc15" />
+                    <path d="M23,4 C15,-4 8,0 16,4 M23,4 C31,-4 38,0 30,4" stroke="#facc15" stroke-width="3" fill="none" />
+                </g>
+
+                <!-- Regalo derecho (Azul y plata) -->
+                <g transform="translate(256, 398)">
+                    <rect x="0" y="6" width="42" height="32" rx="4" fill="#1d4ed8" />
+                    <rect x="-2" y="2" width="46" height="7" rx="2" fill="#2563eb" />
+                    <rect x="17" y="2" width="7" height="36" fill="#e2e8f0" />
+                    <path d="M20,2 C13,-5 7,-1 14,2 M20,2 C27,-5 33,-1 26,2" stroke="#e2e8f0" stroke-width="2.5" fill="none" />
+                </g>
+
+                <!-- Capas del árbol (de abajo hacia arriba) -->
+                <!-- Capa 4 (Base) -->
+                <path d="M200,235 L65,382 Q130,395 200,388 Q270,395 335,382 Z" fill="url(#treeGrad1)" />
+                <!-- Capa 3 -->
+                <path d="M200,175 L88,312 Q145,325 200,318 Q255,325 312,312 Z" fill="url(#treeGrad2)" />
+                <!-- Capa 2 -->
+                <path d="M200,120 L112,242 Q156,252 200,246 Q244,252 288,242 Z" fill="url(#treeGrad1)" />
+                <!-- Capa 1 (Superior) -->
+                <path d="M200,66 L138,172 Q170,180 200,175 Q230,180 262,172 Z" fill="url(#treeGrad2)" />
+
+                <!-- Guirnaldas decorativas curvas -->
+                <path class="garland-wire" d="M150,152 Q200,176 250,152" fill="none" stroke-width="2.5" stroke-dasharray="4 3" />
+                <path class="garland-wire" d="M124,222 Q200,256 276,222" fill="none" stroke-width="2.8" stroke-dasharray="4 3" />
+                <path class="garland-wire" d="M98,294 Q200,336 302,294" fill="none" stroke-width="3" stroke-dasharray="4 3" />
+                <path class="garland-wire" d="M76,365 Q200,410 324,365" fill="none" stroke-width="3.2" stroke-dasharray="4 3" />
+
+                <!-- Contenedor donde JS inyectará todas las bombillas y adornos -->
+                <g id="lights-layer"></g>
+
+                <!-- Estrella de Belén en la punta -->
+                <g id="star-container" class="cursor-pointer" title="Haz clic en la estrella o en el botón para encender">
+                    <polygon class="star-top" points="200,22 209,45 234,47 215,63 221,87 200,74 179,87 185,63 166,47 191,45" />
+                </g>
+            </svg>
+        </div>
+
+        <!-- Panel de Control Interactivo -->
+        <div class="relative z-20 w-full max-w-xl bg-slate-900/80 border border-amber-400/30 rounded-3xl p-4 sm:p-5 backdrop-blur-md shadow-2xl mt-1">
+            <div class="flex flex-col sm:flex-row items-center justify-between gap-4">
+                
+                <!-- Botón Principal Encender / Apagar -->
+                <button id="toggle-power-btn" type="button" class="power-btn w-full sm:w-auto px-7 py-3.5 rounded-2xl bg-gradient-to-r from-red-600 via-red-700 to-amber-600 hover:from-red-500 hover:to-amber-500 text-white font-extrabold text-base sm:text-lg tracking-wide transition-all active:scale-95 flex items-center justify-center gap-2.5 cursor-pointer">
+                    <span id="power-icon" class="text-2xl">✨</span>
+                    <span id="power-label">Encender Árbol</span>
+                </button>
+
+                <!-- Controles secundarios: Modo de luces y Melodía -->
+                <div class="flex flex-wrap items-center justify-center gap-2 w-full sm:w-auto">
+                    <button id="cycle-mode-btn" type="button" class="px-3.5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-amber-200 text-xs sm:text-sm font-bold transition-all active:scale-95 flex items-center gap-1.5 cursor-pointer" title="Cambiar patrón de luces">
+                        <span>🎨</span>
+                        <span id="mode-label">Modo: Parpadeo</span>
+                    </button>
+
+                    <button id="music-btn" type="button" class="px-3.5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-emerald-300 text-xs sm:text-sm font-bold transition-all active:scale-95 flex items-center gap-1.5 cursor-pointer" title="Activar o pausar villancico">
+                        <span id="music-icon">🔇</span>
+                        <span id="music-label">Música</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Selector rápido de paleta de colores de bombillas -->
+            <div class="mt-3.5 pt-3 border-t border-slate-700/70 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-300">
+                <span class="font-bold text-amber-200/90">Color de bombillas:</span>
+                <div class="flex items-center gap-2">
+                    <button type="button" data-palette="multicolor" class="palette-btn px-3 py-1 rounded-full bg-amber-400/20 border border-amber-400 text-amber-200 font-bold cursor-pointer">
+                        🌈 Multicolor
+                    </button>
+                    <button type="button" data-palette="warm" class="palette-btn px-3 py-1 rounded-full bg-slate-800 border border-slate-600 text-slate-300 hover:border-amber-300 font-bold cursor-pointer">
+                        🕯️ Blanco Cálido
+                    </button>
+                    <button type="button" data-palette="frost" class="palette-btn px-3 py-1 rounded-full bg-slate-800 border border-slate-600 text-slate-300 hover:border-sky-300 font-bold cursor-pointer">
+                        ❄️ Azul Hielo
+                    </button>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- Suelo nevado decorativo inferior -->
+    <footer class="relative z-10 snow-ground w-full py-3 px-4 text-center text-slate-700 text-xs sm:text-sm font-bold mt-4">
+        Haz clic en <span class="text-red-700">Encender Árbol</span> o directamente sobre el árbol para iluminarlo • ¡Felices Fiestas! 🎄
+    </footer>
+
+    <script>
+        /**
+         * Configuración y estado de la aplicación
+         */
+        let isLit = false;
+        let currentPalette = 'multicolor';
+        const lightModes = [
+            { id: 'twinkle', name: 'Parpadeo' },
+            { id: 'cascade', name: 'Cascada' },
+            { id: 'steady', name: 'Fijo' }
+        ];
+        let currentModeIndex = 0;
+
+        // Paletas de colores para las bombillas
+        const PALETTES = {
+            multicolor: ['#ef4444', '#facc15', '#38bdf8', '#f472b6', '#4ade80', '#fb923c'],
+            warm: ['#fef08a', '#fde047', '#fcd34d', '#fbbf24', '#fffbeb'],
+            frost: ['#e0f2fe', '#7dd3fc', '#38bdf8', '#a5f3fc', '#ffffff']
+        };
+
+        // Coordenadas distribuidas armoniosamente sobre las 4 capas del árbol
+        const BULB_POSITIONS = [
+            // Nivel 1 (Cima)
+            { x: 200, y: 102, tier: 1, r: 5.5 },
+            { x: 180, y: 128, tier: 1, r: 5.5 },
+            { x: 220, y: 128, tier: 1, r: 5.5 },
+            { x: 158, y: 154, tier: 1, r: 6 },
+            { x: 200, y: 162, tier: 1, r: 6 },
+            { x: 242, y: 154, tier: 1, r: 6 },
+
+            // Nivel 2
+            { x: 175, y: 192, tier: 2, r: 6 },
+            { x: 225, y: 192, tier: 2, r: 6 },
+            { x: 135, y: 222, tier: 2, r: 6.5 },
+            { x: 178, y: 234, tier: 2, r: 6.5 },
+            { x: 222, y: 234, tier: 2, r: 6.5 },
+            { x: 265, y: 222, tier: 2, r: 6.5 },
+
+            // Nivel 3
+            { x: 155, y: 266, tier: 3, r: 6.5 },
+            { x: 200, y: 272, tier: 3, r: 7 },
+            { x: 245, y: 266, tier: 3, r: 6.5 },
+            { x: 108, y: 296, tier: 3, r: 7 },
+            { x: 156, y: 310, tier: 3, r: 7 },
+            { x: 200, y: 314, tier: 3, r: 7 },
+            { x: 244, y: 310, tier: 3, r: 7 },
+            { x: 292, y: 296, tier: 3, r: 7 },
+
+            // Nivel 4 (Base)
+            { x: 132, y: 342, tier: 4, r: 7 },
+            { x: 180, y: 348, tier: 4, r: 7 },
+            { x: 222, y: 348, tier: 4, r: 7 },
+            { x: 268, y: 342, tier: 4, r: 7 },
+            { x: 86,  y: 368, tier: 5, r: 7.5 },
+            { x: 140, y: 380, tier: 5, r: 7.5 },
+            { x: 200, y: 384, tier: 5, r: 7.5 },
+            { x: 260, y: 380, tier: 5, r: 7.5 },
+            { x: 314, y: 368, tier: 5, r: 7.5 }
+        ];
+
+        // Referencias DOM
+        const bodyEl = document.body;
+        const lightsLayer = document.getElementById('lights-layer');
+        const treeSvg = document.getElementById('christmas-tree-svg');
+        const togglePowerBtn = document.getElementById('toggle-power-btn');
+        const powerIcon = document.getElementById('power-icon');
+        const powerLabel = document.getElementById('power-label');
+        const statusBadge = document.getElementById('status-badge');
+        const statusDot = document.getElementById('status-dot');
+        const statusText = document.getElementById('status-text');
+        const subtitleText = document.getElementById('subtitle-text');
+        const cycleModeBtn = document.getElementById('cycle-mode-btn');
+        const modeLabel = document.getElementById('mode-label');
+        const paletteBtns = document.querySelectorAll('.palette-btn');
+
+        /**
+         * Genera las bombillas SVG dentro del árbol
+         */
+        function renderBulbs() {
+            lightsLayer.innerHTML = '';
+            const colors = PALETTES[currentPalette];
+
+            BULB_POSITIONS.forEach((pos, idx) => {
+                const color = colors[idx % colors.length];
+                const groupNum = (idx % 3) + 1;
+
+                // Halo exterior de brillo
+                const glowCircle = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+                glowCircle.setAttribute('cx', pos.x);
+                glowCircle.setAttribute('cy', pos.y);
+                glowCircle.setAttribute('r', pos.r * 2.3);
+                glowCircle.setAttribute('fill', color);
+                glowCircle.setAttribute('opacity', isLit ? '0.28' : '0');
+                glowCircle.classList.add('bulb-glow');
+                glowCircle.dataset.color = color;
+                glowCircle.style.transition = 'opacity 0.5s ease';
+
+                // Bombilla principal
+                const bulb = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+                bulb.setAttribute('cx', pos.x);
+                bulb.setAttribute('cy', pos.y);
+                bulb.setAttribute('r', pos.r);
+                bulb.classList.add('bulb', `bulb-group-${groupNum}`, `bulb-tier-${pos.tier}`);
+                bulb.dataset.color = color;
+                bulb.style.transformOrigin = `${pos.x}px ${pos.y}px`;
+
+                if (isLit) {
+                    bulb.style.fill = color;
+                    bulb.style.filter = `drop-shadow(0 0 6px ${color})`;
+                }
+
+                // Pequeño reflejo blanco dentro de la bombilla
+                const shine = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+                shine.setAttribute('cx', pos.x - pos.r * 0.3);
+                shine.setAttribute('cy', pos.y - pos.r * 0.3);
+                shine.setAttribute('r', pos.r * 0.28);
+                shine.setAttribute('fill', '#ffffff');
+                shine.setAttribute('opacity', isLit ? '0.85' : '0.2');
+
+                lightsLayer.appendChild(glowCircle);
+                lightsLayer.appendChild(bulb);
+                lightsLayer.appendChild(shine);
+            });
+        }
+
+        /**
+         * Actualiza los colores de las bombillas según el estado encendido/apagado
+         */
+        function applyBulbLightingState() {
+            const bulbs = lightsLayer.querySelectorAll('.bulb');
+            const glows = lightsLayer.querySelectorAll('.bulb-glow');
+
+            bulbs.forEach((bulb, index) => {
+                const color = bulb.dataset.color;
+                if (isLit) {
+                    // Encendido escalonado rápido de abajo hacia arriba para efecto mágico
+                    setTimeout(() => {
+                        if (!isLit) return;
+                        bulb.style.fill = color;
+                        bulb.style.filter = `drop-shadow(0 0 7px ${color})`;
+                        if (glows[index]) glows[index].setAttribute('opacity', '0.32');
+                    }, (BULB_POSITIONS.length - index) * 22);
+                } else {
+                    bulb.style.fill = '#334155';
+                    bulb.style.filter = 'none';
+                    if (glows[index]) glows[index].setAttribute('opacity', '0');
+                }
+            });
+        }
+
+        /**
+         * Alterna el encendido y apagado del árbol de Navidad
+         */
+        function toggleTreePower() {
+            isLit = !isLit;
+            bodyEl.dataset.mode = lightModes[currentModeIndex].id;
+
+            if (isLit) {
+                bodyEl.classList.add('tree-lit');
+                powerIcon.textContent = '🌟';
+                powerLabel.textContent = 'Apagar Árbol';
+                togglePowerBtn.classList.remove('from-red-600', 'via-red-700', 'to-amber-600');
+                togglePowerBtn.classList.add('from-amber-400', 'via-yellow-500', 'to-amber-500', 'text-slate-950');
+                togglePowerBtn.classList.remove('text-white');
+
+                statusBadge.classList.remove('bg-slate-800/80', 'border-slate-600/60', 'text-slate-300');
+                statusBadge.classList.add('bg-amber-500/20', 'border-amber-400/70', 'text-amber-200');
+                statusDot.classList.remove('bg-slate-500');
+                statusDot.classList.add('bg-amber-400', 'animate-ping');
+                statusText.textContent = '¡Árbol encendido! • Magia activa';
+                subtitleText.textContent = '¡Feliz Navidad! Disfruta del brillo cálido y cambia el estilo de las luces cuando quieras.';
+
+                playChimeSound();
+                triggerCelebrationConfetti();
+            } else {
+                bodyEl.classList.remove('tree-lit');
+                powerIcon.textContent = '✨';
+                powerLabel.textContent = 'Encender Árbol';
+                togglePowerBtn.classList.add('from-red-600', 'via-red-700', 'to-amber-600', 'text-white');
+                togglePowerBtn.classList.remove('from-amber-400', 'via-yellow-500', 'to-amber-500', 'text-slate-950');
+
+                statusBadge.classList.add('bg-slate-800/80', 'border-slate-600/60', 'text-slate-300');
+                statusBadge.classList.remove('bg-amber-500/20', 'border-amber-400/70', 'text-amber-200');
+                statusDot.classList.add('bg-slate-500');
+                statusDot.classList.remove('bg-amber-400', 'animate-ping');
+                statusText.textContent = 'Árbol apagado • Noche tranquila';
+                subtitleText.textContent = 'Pulsa el interruptor mágico para iluminar el árbol y llenar la noche de espíritu navideño.';
+            }
+
+            applyBulbLightingState();
+        }
+
+        /**
+         * Cambia entre los modos de animación de las luces
+         */
+        function cycleLightMode() {
+            currentModeIndex = (currentModeIndex + 1) % lightModes.length;
+            const selected = lightModes[currentModeIndex];
+            bodyEl.dataset.mode = selected.id;
+            modeLabel.textContent = `Modo: ${selected.name}`;
+
+            // Si estaba apagado, encenderlo automáticamente para apreciar el modo
+            if (!isLit) {
+                toggleTreePower();
+            }
+        }
+
+        /**
+         * Cambia la paleta de colores de las bombillas
+         */
+        paletteBtns.forEach(btn => {
+            btn.addEventListener('click', () => {
+                currentPalette = btn.dataset.palette;
+
+                paletteBtns.forEach(b => {
+                    b.classList.remove('bg-amber-400/20', 'border-amber-400', 'text-amber-200');
+                    b.classList.add('bg-slate-800', 'border-slate-600', 'text-slate-300');
+                });
+                btn.classList.add('bg-amber-400/20', 'border-amber-400', 'text-amber-200');
+                btn.classList.remove('bg-slate-800', 'border-slate-600', 'text-slate-300');
+
+                renderBulbs();
+                if (!isLit) {
+                    toggleTreePower();
+                }
+            });
+        });
+
+        /**
+         * Confeti dorado y festivo al encender el árbol
+         */
+        function triggerCelebrationConfetti() {
+            if (typeof confetti !== 'function') return;
+            confetti({
+                particleCount: 85,
+                spread: 80,
+                origin: { y: 0.55 },
+                colors: ['#facc15', '#fef08a', '#ef4444', '#22c55e', '#ffffff'],
+                disableForReducedMotion: true
+            });
+        }
+
+        /**
+         * Efecto sonoro mágico sintetizado con Web Audio API (sin archivos externos)
+         */
+        let audioCtx = null;
+        function getAudioContext() {
+            if (!audioCtx) {
+                const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+                if (AudioContextClass) audioCtx = new AudioContextClass();
+            }
+            if (audioCtx && audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+            return audioCtx;
+        }
+
+        function playChimeSound() {
+            try {
+                const ctx = getAudioContext();
+                if (!ctx) return;
+                // Acorde brillante ascendente (Do5, Mi5, Sol5, Si5, Do6)
+                const notes = [523.25, 659.25, 783.99, 987.77, 1046.50];
+                notes.forEach((freq, idx) => {
+                    const osc = ctx.createOscillator();
+                    const gain = ctx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(freq, ctx.currentTime + idx * 0.08);
+
+                    gain.gain.setValueAtTime(0.001, ctx.currentTime + idx * 0.08);
+                    gain.gain.exponentialRampToValueAtTime(0.08, ctx.currentTime + idx * 0.08 + 0.03);
+                    gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + idx * 0.08 + 0.65);
+
+                    osc.connect(gain);
+                    gain.connect(ctx.destination);
+                    osc.start(ctx.currentTime + idx * 0.08);
+                    osc.stop(ctx.currentTime + idx * 0.08 + 0.7);
+                });
+            } catch (e) {
+                // Ignorar si el navegador bloquea el audio
+            }
+        }
+
+        /**
+         * Melodía suave de "Noche de Paz" / campanillas navideñas sintetizada
+         */
+        const musicBtn = document.getElementById('music-btn');
+        const musicIcon = document.getElementById('music-icon');
+        const musicLabel = document.getElementById('music-label');
+        let isMusicPlaying = false;
+        let musicInterval = null;
+        let noteStep = 0;
+
+        // Melodía clásica de Jingle Bells en Hz y duración
+        const JINGLE_NOTES = [
+            { f: 659.25, d: 0.25 }, { f: 659.25, d: 0.25 }, { f: 659.25, d: 0.5 },
+            { f: 659.25, d: 0.25 }, { f: 659.25, d: 0.25 }, { f: 659.25, d: 0.5 },
+            { f: 659.25, d: 0.25 }, { f: 783.99, d: 0.25 }, { f: 523.25, d: 0.35 }, { f: 587.33, d: 0.15 }, { f: 659.25, d: 0.8 },
+            { f: 698.46, d: 0.25 }, { f: 698.46, d: 0.25 }, { f: 698.46, d: 0.35 }, { f: 698.46, d: 0.15 },
+            { f: 698.46, d: 0.25 }, { f: 659.25, d: 0.25 }, { f: 659.25, d: 0.25 }, { f: 659.25, d: 0.25 },
+            { f: 659.25, d: 0.25 }, { f: 587.33, d: 0.25 }, { f: 587.33, d: 0.25 }, { f: 659.25, d: 0.25 }, { f: 587.33, d: 0.45 }, { f: 783.99, d: 0.55 }
+        ];
+
+        function playNextMelodyNote() {
+            if (!isMusicPlaying) return;
+            const ctx = getAudioContext();
+            if (!ctx) return;
+
+            const note = JINGLE_NOTES[noteStep % JINGLE_NOTES.length];
+            noteStep++;
+
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(note.f, ctx.currentTime);
+
+            gain.gain.setValueAtTime(0.001, ctx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.06, ctx.currentTime + 0.02);
+            gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + note.d + 0.15);
+
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start();
+            osc.stop(ctx.currentTime + note.d + 0.2);
+
+            musicInterval = setTimeout(playNextMelodyNote, note.d * 1000 + 60);
+        }
+
+        function toggleMusic() {
+            isMusicPlaying = !isMusicPlaying;
+            if (isMusicPlaying) {
+                musicIcon.textContent = '🎵';
+                musicLabel.textContent = 'Sonando';
+                musicBtn.classList.add('border-emerald-400', 'bg-emerald-950/70');
+                if (!isLit) toggleTreePower();
+                playNextMelodyNote();
+            } else {
+                musicIcon.textContent = '🔇';
+                musicLabel.textContent = 'Música';
+                musicBtn.classList.remove('border-emerald-400', 'bg-emerald-950/70');
+                if (musicInterval) clearTimeout(musicInterval);
+            }
+        }
+
+        /**
+         * Animación de nieve suave en Canvas
+         */
+        function initSnowfall() {
+            const canvas = document.getElementById('snow-canvas');
+            const ctx = canvas.getContext('2d');
+            let width = window.innerWidth;
+            let height = window.innerHeight;
+            canvas.width = width;
+            canvas.height = height;
+
+            const count = Math.min(110, Math.floor(width / 11));
+            const flakes = Array.from({ length: count }, () => ({
+                x: Math.random() * width,
+                y: Math.random() * height,
+                r: Math.random() * 2.8 + 1,
+                vy: Math.random() * 1.1 + 0.4,
+                vx: Math.random() * 0.5 - 0.25,
+                alpha: Math.random() * 0.65 + 0.25
+            }));
+
+            function animateSnow() {
+                ctx.clearRect(0, 0, width, height);
+                for (const f of flakes) {
+                    ctx.beginPath();
+                    ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+                    ctx.fillStyle = `rgba(255, 255, 255, ${f.alpha})`;
+                    ctx.fill();
+
+                    f.y += f.vy;
+                    f.x += f.vx + Math.sin(f.y * 0.012) * 0.3;
+
+                    if (f.y > height) { f.y = -5; f.x = Math.random() * width; }
+                    if (f.x > width) f.x = 0;
+                    if (f.x < 0) f.x = width;
+                }
+                requestAnimationFrame(animateSnow);
+            }
+
+            window.addEventListener('resize', () => {
+                width = window.innerWidth;
+                height = window.innerHeight;
+                canvas.width = width;
+                canvas.height = height;
+            });
+
+            animateSnow();
+        }
+
+        // Eventos principales
+        togglePowerBtn.addEventListener('click', toggleTreePower);
+        treeSvg.addEventListener('click', toggleTreePower);
+        cycleModeBtn.addEventListener('click', cycleLightMode);
+        musicBtn.addEventListener('click', toggleMusic);
+
+        // Inicialización
+        window.addEventListener('DOMContentLoaded', () => {
+            bodyEl.dataset.mode = lightModes[currentModeIndex].id;
+            renderBulbs();
+            initSnowfall();
+        });
+    </script>
+</body>
+</html>
