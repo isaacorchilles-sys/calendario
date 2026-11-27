@@ -1,0 +1,653 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Calendario de Adviento Navideño</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Mountains of Christmas y Nunito -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Mountains+of+Christmas:wght@700&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+    <!-- Canvas Confetti para celebración al abrir puertas -->
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+
+    <style>
+        body {
+            font-family: 'Nunito', sans-serif;
+            background: radial-gradient(circle at top, #1b4332 0%, #0d2818 55%, #07170e 100%);
+            min-height: 100vh;
+            overflow-x: hidden;
+            color: #fefae0;
+        }
+
+        .font-christmas {
+            font-family: 'Mountains of Christmas', cursive;
+        }
+
+        /* Lienzo de nieve de fondo */
+        #snow-canvas {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 1;
+        }
+
+        /* Perspectiva 3D para las puertas del calendario */
+        .door-container {
+            perspective: 1100px;
+            aspect-ratio: 1 / 1.08;
+        }
+
+        .door-card {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            border-radius: 1.15rem;
+            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.55), inset 0 0 15px rgba(0, 0, 0, 0.45);
+            background: linear-gradient(145deg, #2b1d12 0%, #1a110a 100%);
+            border: 2px solid rgba(251, 191, 36, 0.35);
+            transition: transform 0.25s ease, box-shadow 0.25s ease;
+        }
+
+        .door-container:hover .door-card {
+            transform: translateY(-4px);
+            box-shadow: 0 16px 30px -6px rgba(0, 0, 0, 0.7), 0 0 18px rgba(251, 191, 36, 0.3);
+        }
+
+        /* Interior de la casilla (visible al abrir la puerta) */
+        .door-interior {
+            position: absolute;
+            inset: 0;
+            border-radius: 1.05rem;
+            background: radial-gradient(circle at center, #fff8e7 0%, #f3e1b9 100%);
+            color: #3b1d0e;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 0.75rem;
+            text-align: center;
+            cursor: pointer;
+            z-index: 1;
+        }
+
+        /* Puerta frontal que gira sobre su bisagra izquierda */
+        .door-front {
+            position: absolute;
+            inset: 0;
+            border-radius: 1.05rem;
+            transform-origin: left center;
+            transition: transform 0.8s cubic-bezier(0.34, 1.4, 0.64, 1);
+            backface-visibility: hidden;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            z-index: 2;
+            border: 2px dashed rgba(253, 224, 71, 0.55);
+            box-shadow: inset 0 0 20px rgba(0, 0, 0, 0.35);
+            user-select: none;
+        }
+
+        /* Variaciones festivas de color para las puertas */
+        .door-red {
+            background: linear-gradient(135deg, #b91c1c 0%, #7f1d1d 100%);
+        }
+        .door-green {
+            background: linear-gradient(135deg, #15803d 0%, #14532d 100%);
+        }
+        .door-gold {
+            background: linear-gradient(135deg, #b45309 0%, #78350f 100%);
+        }
+        .door-special {
+            background: radial-gradient(circle at top left, #dc2626 0%, #991b1b 60%, #7f1d1d 100%);
+            border: 2px solid #facc15;
+            box-shadow: inset 0 0 22px rgba(250, 204, 21, 0.35);
+        }
+
+        /* Pomo dorado de cada puerta */
+        .door-knob {
+            position: absolute;
+            right: 12px;
+            top: 50%;
+            transform: translateY(-50%);
+            width: 11px;
+            height: 11px;
+            border-radius: 9999px;
+            background: radial-gradient(circle at 30% 30%, #fef08a, #ca8a04);
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.6);
+        }
+
+        /* Estado abierto de la puerta */
+        .door-container.is-open .door-front {
+            transform: rotateY(-118deg);
+            pointer-events: none;
+        }
+
+        /* Animación de entrada para el modal */
+        @keyframes modalPop {
+            0% { opacity: 0; transform: scale(0.88) translateY(14px); }
+            100% { opacity: 1; transform: scale(1) translateY(0); }
+        }
+        .modal-animate {
+            animation: modalPop 0.32s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+        }
+    </style>
+</head>
+<body class="relative selection:bg-amber-400 selection:text-red-950">
+
+    <!-- Lienzo animado de nieve -->
+    <canvas id="snow-canvas"></canvas>
+
+    <!-- Contenedor principal -->
+    <div class="relative z-10 max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12">
+        
+        <!-- Cabecera festiva -->
+        <header class="text-center mb-8 sm:mb-10">
+            <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-red-900/70 border border-amber-400/40 text-amber-200 text-xs sm:text-sm font-bold tracking-wider uppercase mb-3 shadow-lg backdrop-blur-sm">
+                <span>🎄</span> Cuenta atrás para Navidad <span>✨</span>
+            </div>
+
+            <h1 class="font-christmas text-5xl sm:text-6xl md:text-7xl font-bold text-amber-300 drop-shadow-[0_4px_10px_rgba(0,0,0,0.65)] tracking-wide">
+                Calendario de Adviento
+            </h1>
+
+            <p class="mt-2 text-emerald-100/90 text-sm sm:text-base max-w-xl mx-auto">
+                Abre una puerta cada día del 1 al 24 de diciembre para descubrir una sorpresa especial preparada para ti.
+            </p>
+
+            <!-- Barra de progreso y controles de demostración -->
+            <div class="mt-6 flex flex-col sm:flex-row items-center justify-center gap-4 bg-emerald-950/70 border border-amber-400/25 rounded-2xl p-4 max-w-2xl mx-auto backdrop-blur-md shadow-xl">
+                
+                <!-- Progreso -->
+                <div class="w-full sm:w-auto flex-1 text-left">
+                    <div class="flex justify-between text-xs font-bold text-amber-200 mb-1.5">
+                        <span>Sorpresas descubiertas</span>
+                        <span id="progress-text">0 / 24 abiertas</span>
+                    </div>
+                    <div class="w-full h-3 bg-emerald-900/90 rounded-full overflow-hidden border border-emerald-700/60">
+                        <div id="progress-bar" class="h-full bg-gradient-to-r from-red-500 via-amber-400 to-yellow-300 rounded-full transition-all duration-500" style="width: 0%"></div>
+                    </div>
+                </div>
+
+                <!-- Botones de control -->
+                <div class="flex items-center gap-2.5 shrink-0">
+                    <button id="btn-open-all" type="button" class="px-4 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-yellow-600 hover:from-amber-400 hover:to-yellow-500 text-red-950 font-extrabold text-xs sm:text-sm shadow-md hover:shadow-amber-500/25 transition-all active:scale-95 flex items-center gap-1.5 cursor-pointer">
+                        <span>🎁</span> Abrir todas
+                    </button>
+                    <button id="btn-reset" type="button" class="px-4 py-2 rounded-xl bg-red-900/90 hover:bg-red-800 border border-red-500/40 text-amber-100 font-bold text-xs sm:text-sm shadow-md transition-all active:scale-95 flex items-center gap-1.5 cursor-pointer">
+                        <span>🔄</span> Reiniciar
+                    </button>
+                </div>
+            </div>
+        </header>
+
+        <!-- Cuadrícula de las 24 puertas -->
+        <main>
+            <div id="calendar-grid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4 sm:gap-5">
+                <!-- Las 24 puertas se generan dinámicamente con JavaScript -->
+            </div>
+        </main>
+
+        <!-- Pie de página -->
+        <footer class="mt-12 text-center text-emerald-200/70 text-xs sm:text-sm">
+            <p>Hecho con mucho cariño para ti • ¡Felices Fiestas! 🌟</p>
+        </footer>
+    </div>
+
+    <!-- Modal de Sorpresa Navideña -->
+    <div id="surprise-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/75 backdrop-blur-sm" role="dialog" aria-modal="true">
+        <div class="relative w-full max-w-xl rounded-3xl bg-gradient-to-b from-[#fffaf0] to-[#f7e7c4] text-stone-900 border-4 border-amber-500 shadow-2xl p-6 sm:p-8 modal-animate overflow-hidden max-h-[92vh] flex flex-col">
+            
+            <!-- Adornos de fondo -->
+            <div class="absolute -top-6 -right-6 text-7xl opacity-15 pointer-events-none select-none">❄️</div>
+            <div class="absolute -bottom-6 -left-6 text-7xl opacity-15 pointer-events-none select-none">🎄</div>
+
+            <!-- Cabecera del modal -->
+            <div class="flex items-center justify-between mb-3 shrink-0">
+                <span id="modal-badge" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider bg-red-700 text-amber-100 shadow-sm">
+                    Día 1 • Sorpresa
+                </span>
+                <button id="modal-close-x" type="button" aria-label="Cerrar ventana" class="w-9 h-9 rounded-full bg-amber-900/10 hover:bg-red-700 hover:text-white text-stone-700 flex items-center justify-center font-bold transition-colors cursor-pointer">
+                    ✕
+                </button>
+            </div>
+
+            <!-- Contenido desplazable del modal -->
+            <div class="overflow-y-auto pr-1 space-y-4">
+                <div class="text-center mt-1">
+                    <div id="modal-icon" class="text-5xl sm:text-6xl mb-2 drop-shadow-md">🎅</div>
+                    <h2 id="modal-title" class="font-christmas text-3xl sm:text-4xl font-bold text-red-800 leading-tight">
+                        Título de la sorpresa
+                    </h2>
+                </div>
+
+                <!-- Texto de la sorpresa -->
+                <div class="bg-white/85 border border-amber-400/60 rounded-2xl p-4 sm:p-5 shadow-inner">
+                    <p id="modal-content" class="text-stone-800 text-base sm:text-lg leading-relaxed text-center font-medium">
+                        Aquí aparecerá el contenido mágico del día.
+                    </p>
+                </div>
+
+                <!-- Sección de Página Web (solo aparece si ese día tiene una URL en ENLACES_POR_DIA) -->
+                <div id="modal-web-section" class="hidden space-y-3">
+                    <div class="flex flex-wrap items-center justify-center gap-2.5">
+                        <a id="modal-open-link" href="#" target="_blank" rel="noopener noreferrer" class="px-6 py-3 rounded-2xl bg-gradient-to-r from-emerald-600 to-green-700 hover:from-emerald-500 hover:to-green-600 text-white font-extrabold text-sm sm:text-base shadow-lg hover:shadow-emerald-600/30 transition-all active:scale-95 inline-flex items-center gap-2">
+                            <span>Abrir sorpresa web</span> <span>🔗</span>
+                        </a>
+                        <button id="modal-toggle-preview" type="button" class="px-4 py-3 rounded-2xl bg-amber-200/80 hover:bg-amber-300 text-amber-950 font-bold text-xs sm:text-sm border border-amber-400 transition-all cursor-pointer">
+                            👁️ Ver aquí mismo
+                        </button>
+                    </div>
+
+                    <!-- Vista previa integrada opcional -->
+                    <div id="modal-iframe-wrapper" class="hidden rounded-2xl overflow-hidden border-2 border-amber-500 bg-white shadow-md">
+                        <div class="bg-stone-800 text-amber-100 text-xs px-3 py-2 flex items-center justify-between">
+                            <span>Vista previa de la sorpresa</span>
+                            <button id="modal-close-preview" type="button" class="text-amber-300 hover:text-white font-bold cursor-pointer">Ocultar</button>
+                        </div>
+                        <iframe id="modal-iframe" src="about:blank" title="Vista previa de la sorpresa" class="w-full h-80 sm:h-96 border-0 bg-slate-950" loading="lazy" sandbox="allow-scripts allow-same-origin allow-forms allow-popups"></iframe>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Botón de cierre inferior -->
+            <div class="text-center mt-5 pt-2 border-t border-amber-900/10 shrink-0">
+                <button id="modal-close-btn" type="button" class="w-full sm:w-auto px-7 py-2.5 rounded-2xl bg-gradient-to-r from-red-700 to-red-800 hover:from-red-600 hover:to-red-700 text-amber-100 font-extrabold text-sm sm:text-base shadow-lg transition-all active:scale-95 cursor-pointer">
+                    Volver al calendario ✨
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal de Confirmación para Reiniciar -->
+    <div id="reset-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/75 backdrop-blur-sm" role="dialog" aria-modal="true">
+        <div class="relative w-full max-w-md rounded-3xl bg-[#163020] text-amber-50 border-2 border-amber-400 shadow-2xl p-6 sm:p-7 modal-animate text-center">
+            <div class="text-5xl mb-3">🔄</div>
+            <h3 class="font-christmas text-3xl font-bold text-amber-300 mb-2">¿Reiniciar el calendario?</h3>
+            <p class="text-emerald-100/90 text-sm sm:text-base mb-6">
+                Todas las puertas volverán a cerrarse para empezar de nuevo la cuenta atrás.
+            </p>
+            <div class="flex items-center justify-center gap-3">
+                <button id="cancel-reset-btn" type="button" class="px-5 py-2.5 rounded-xl bg-emerald-900 hover:bg-emerald-800 border border-emerald-600/50 text-emerald-100 font-bold text-sm transition-all cursor-pointer">
+                    Cancelar
+                </button>
+                <button id="confirm-reset-btn" type="button" class="px-5 py-2.5 rounded-xl bg-red-600 hover:bg-red-500 text-white font-extrabold text-sm shadow-lg transition-all cursor-pointer">
+                    Sí, reiniciar
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /* =========================================================================
+         * 🎁 ENLACES POR DÍA — PON AQUÍ TUS PÁGINAS WEB PARA CADA CASILLA (1 AL 24)
+         * =========================================================================
+         * - url: Ruta del archivo en GitHub (ej: './dia2.html') o URL completa ('https://...')
+         * - title: Título que aparecerá al abrir la casilla (opcional)
+         * - message: Dedicatoria o texto bonito para ese día (opcional)
+         * - icon: Emoji de la casilla (opcional)
+         * - autoPreview: true para abrirla directamente dentro de la ventana, false para botón
+         * ========================================================================= */
+        const ENLACES_POR_DIA = {
+            1:  { url: './arbol_navidad.html', title: 'Encendido del Árbol de Navidad', message: '¡Comienza nuestro calendario! Pulsa para encender nuestro árbol de Navidad.', icon: '🎄', autoPreview: true },
+            2:  { url: '', title: '', message: '', icon: '', autoPreview: false },
+            3:  { url: '', title: '', message: '', icon: '', autoPreview: false },
+            4:  { url: '', title: '', message: '', icon: '', autoPreview: false },
+            5:  { url: '', title: '', message: '', icon: '', autoPreview: false },
+            6:  { url: '', title: '', message: '', icon: '', autoPreview: false },
+            7:  { url: '', title: '', message: '', icon: '', autoPreview: false },
+            8:  { url: '', title: '', message: '', icon: '', autoPreview: false },
+            9:  { url: '', title: '', message: '', icon: '', autoPreview: false },
+            10: { url: '', title: '', message: '', icon: '', autoPreview: false },
+            11: { url: '', title: '', message: '', icon: '', autoPreview: false },
+            12: { url: '', title: '', message: '', icon: '', autoPreview: false },
+            13: { url: '', title: '', message: '', icon: '', autoPreview: false },
+            14: { url: '', title: '', message: '', icon: '', autoPreview: false },
+            15: { url: '', title: '', message: '', icon: '', autoPreview: false },
+            16: { url: '', title: '', message: '', icon: '', autoPreview: false },
+            17: { url: '', title: '', message: '', icon: '', autoPreview: false },
+            18: { url: '', title: '', message: '', icon: '', autoPreview: false },
+            19: { url: '', title: '', message: '', icon: '', autoPreview: false },
+            20: { url: '', title: '', message: '', icon: '', autoPreview: false },
+            21: { url: '', title: '', message: '', icon: '', autoPreview: false },
+            22: { url: '', title: '', message: '', icon: '', autoPreview: false },
+            23: { url: '', title: '', message: '', icon: '', autoPreview: false },
+            24: { url: '', title: '', message: '', icon: '', autoPreview: false }
+        };
+
+        /**
+         * Sorpresas navideñas por defecto para los días que aún no tengan enlace en ENLACES_POR_DIA.
+         */
+        const DEFAULT_SURPRISES = [
+            { day: 1, category: "Mensaje Positivo", icon: "✨", title: "¡Comienza la magia!", content: "Hoy empieza diciembre. Dedica unos minutos a pensar en tres cosas bonitas que te gustaría disfrutar este mes con calma y alegría." },
+            { day: 2, category: "Chiste Navideño", icon: "⛄", title: "Humor bajo cero", content: "¿Qué le dice un muñeco de nieve a otro? — ¡Oye, qué raro, a mí también me huele a zanahoria!" },
+            { day: 3, category: "Curiosidad", icon: "🎄", title: "El origen del árbol", content: "La tradición de decorar árboles perennes en invierno comenzó hace siglos en el norte de Europa como símbolo de vida y esperanza frente al frío." },
+            { day: 4, category: "Receta Rápida", icon: "☕", title: "Chocolate caliente especiado", content: "Calienta una taza de leche con cacao puro, una pizca de canela, un toque de vainilla y un cuadradito de chocolate negro. ¡Listo en 3 minutos!" },
+            { day: 5, category: "Actividad Festiva", icon: "🎶", title: "Banda sonora navideña", content: "Pon tu lista de villancicos o música invernal favorita mientras preparas la cena o ordenas tu escritorio." },
+            { day: 6, category: "Curiosidad", icon: "🦌", title: "Los renos de Papá Noel", content: "¿Sabías que tanto los renos machos como las hembras tienen astas? Además, los machos pierden las suyas a principios de invierno, así que los renos del trineo probablemente sean hembras." },
+            { day: 7, category: "Chiste Navideño", icon: "🎅", title: "Consulta en el Polo Norte", content: "¿Qué se toma Papá Noel cuando tiene fiebre? — ¡Un 'Santal' 500!" },
+            { day: 8, category: "Mensaje Positivo", icon: "🕯️", title: "Luz en los pequeños detalles", content: "A veces los mejores regalos no caben en una caja: una buena charla, una sonrisa sincera o un abrazo a tiempo." },
+            { day: 9, category: "Receta Rápida", icon: "🍎", title: "Manzana asada al microondas", content: "Quita el corazón a una manzana, rellénala con una cucharadita de miel, nueces picadas y canela, y caliéntala 3 minutos en el microondas." },
+            { day: 10, category: "Actividad Festiva", icon: "✂️", title: "Copos de nieve de papel", content: "Dobla un folio cuadrado en triángulo varias veces y haz pequeños cortes en los bordes. Al desplegarlo tendrás un copo de nieve único para decorar la ventana." },
+            { day: 11, category: "Curiosidad", icon: "🎵", title: "Un villancico espacial", content: "'Jingle Bells' fue la primera canción emitida desde el espacio: los astronautas de la nave Gemini 6 la tocaron con armónica y cascabeles en diciembre de 1965." },
+            { day: 12, category: "Chiste Navideño", icon: "🐧", title: "En el Polo", content: "¿Qué hace un pingüino en medio del desierto? — ¡Estar más perdido que Papá Noel en agosto!" },
+            { day: 13, category: "Actividad Festiva", icon: "🎬", title: "Noche de cine clásico", content: "Prepara palomitas, ponte una manta calentita y disfruta hoy de tu película navideña favorita." },
+            { day: 14, category: "Mensaje Positivo", icon: "⭐", title: "Tu brillo propio", content: "Recuerda celebrar tus pequeños logros de este año. Has superado más retos de los que imaginas." },
+            { day: 15, category: "Receta Rápida", icon: "🍊", title: "Aroma navideño natural", content: "Hierve a fuego muy lento en un cazo con agua unas rodajas de naranja, dos ramas de canela y unos clavos de olor. Tu casa olerá a pastelería navideña al instante." },
+            { day: 16, category: "Chiste Navideño", icon: "🎁", title: "Regalo inesperado", content: "— Papá, ¿qué me vas a regalar por Navidad? — ¿Ves ese coche rojo aparcado ahí enfrente? — ¡Sí, qué pasada! — Pues una bufanda exactamente de ese mismo color." },
+            { day: 17, category: "Curiosidad", icon: "🕷️", title: "La araña de la suerte", content: "En Ucrania es tradicional esconder una araña artificial entre las ramas del árbol de Navidad. Según la leyenda, encontrarla trae buena suerte para todo el año nuevo." },
+            { day: 18, category: "Actividad Festiva", icon: "💌", title: "Mensaje sorpresa", content: "Escribe un mensaje bonito o envía una nota de voz a un amigo o familiar con quien hace tiempo que no hablas para desearle felices fiestas." },
+            { day: 19, category: "Receta Rápida", icon: "🍪", title: "Galletas de 3 ingredientes", content: "Mezcla 1 plátano maduro machacado, 1 taza de copos de avena y un puñado de chispas de chocolate con canela. Hornea 12 minutos a 180 °C." },
+            { day: 20, category: "Chiste Navideño", icon: "❄️", title: "Deporte invernal", content: "¿Cuál es el deporte favorito de los muñecos de nieve? — ¡El 'esquí-mo'!" },
+            { day: 21, category: "Curiosidad", icon: "☀️", title: "Solsticio de invierno", content: "Alrededor del 21 de diciembre llega el solsticio de invierno en el hemisferio norte: el día más corto del año. ¡A partir de mañana los días empiezan a alargarse poco a poco!" },
+            { day: 22, category: "Actividad Festiva", icon: "🚶", title: "Paseo bajo las luces", content: "Sal a dar un paseo tranquilo al anochecer para admirar las luces navideñas de las calles y los escaparates decorados de tu ciudad o barrio." },
+            { day: 23, category: "Mensaje Positivo", icon: "❤️", title: "Casi en la meta", content: "Mañana es Nochebuena. Respira hondo, deja a un lado las prisas y prepárate para disfrutar de la ilusión como cuando eras niño." },
+            { day: 24, category: "Gran Sorpresa Final", icon: "🎄", title: "¡Feliz Nochebuena y Feliz Navidad!", content: "Has llegado al día 24. Que la paz, la alegría, las risas y los buenos deseos iluminen tu hogar esta noche y durante todo el próximo año. ¡Felices Fiestas!" }
+        ];
+
+        const STORAGE_KEY = 'calendario_adviento_abiertas_v1';
+        let openedDoors = [];
+        let currentModalDay = null;
+
+        // Referencias al DOM
+        const calendarGrid = document.getElementById('calendar-grid');
+        const progressText = document.getElementById('progress-text');
+        const progressBar = document.getElementById('progress-bar');
+
+        const surpriseModal = document.getElementById('surprise-modal');
+        const modalBadge = document.getElementById('modal-badge');
+        const modalIcon = document.getElementById('modal-icon');
+        const modalTitle = document.getElementById('modal-title');
+        const modalContent = document.getElementById('modal-content');
+        const modalWebSection = document.getElementById('modal-web-section');
+        const modalOpenLink = document.getElementById('modal-open-link');
+        const modalTogglePreview = document.getElementById('modal-toggle-preview');
+        const modalIframeWrapper = document.getElementById('modal-iframe-wrapper');
+        const modalIframe = document.getElementById('modal-iframe');
+        const modalClosePreview = document.getElementById('modal-close-preview');
+        const modalCloseX = document.getElementById('modal-close-x');
+        const modalCloseBtn = document.getElementById('modal-close-btn');
+
+        const btnOpenAll = document.getElementById('btn-open-all');
+        const btnReset = document.getElementById('btn-reset');
+        const resetModal = document.getElementById('reset-modal');
+        const cancelResetBtn = document.getElementById('cancel-reset-btn');
+        const confirmResetBtn = document.getElementById('confirm-reset-btn');
+
+        function loadProgress() {
+            try {
+                const saved = localStorage.getItem(STORAGE_KEY);
+                if (saved) {
+                    const parsed = JSON.parse(saved);
+                    if (Array.isArray(parsed)) openedDoors = parsed;
+                }
+            } catch (e) {
+                openedDoors = [];
+            }
+        }
+
+        function saveProgress() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(openedDoors));
+            } catch (e) {
+                // Ignorar si está en modo privado
+            }
+        }
+
+        function getDayData(day) {
+            const base = DEFAULT_SURPRISES[day - 1];
+            const custom = ENLACES_POR_DIA[day] || {};
+            const cleanUrl = (custom.url || '').trim();
+            const hasUrl = Boolean(cleanUrl);
+
+            return {
+                day,
+                hasUrl,
+                url: cleanUrl,
+                autoPreview: Boolean(custom.autoPreview),
+                icon: (custom.icon || '').trim() || (hasUrl ? '🎁' : base.icon),
+                category: hasUrl ? 'Sorpresa Especial' : base.category,
+                title: (custom.title || '').trim() || (hasUrl ? `Sorpresa del Día ${day}` : base.title),
+                content: (custom.message || '').trim() || (hasUrl ? 'Pulsa el botón para descubrir la sorpresa preparada para hoy.' : base.content)
+            };
+        }
+
+        function updateProgressUI() {
+            const count = openedDoors.length;
+            progressText.textContent = `${count} / 24 abiertas`;
+            progressBar.style.width = `${(count / 24) * 100}%`;
+        }
+
+        function launchFestiveConfetti() {
+            if (typeof confetti !== 'function') return;
+            confetti({
+                particleCount: 65,
+                spread: 70,
+                origin: { y: 0.6 },
+                colors: ['#dc2626', '#16a34a', '#facc15', '#ffffff'],
+                disableForReducedMotion: true
+            });
+        }
+
+        function renderCalendar() {
+            calendarGrid.innerHTML = '';
+
+            for (let day = 1; day <= 24; day++) {
+                const data = getDayData(day);
+                const isOpen = openedDoors.includes(day);
+
+                let doorColorClass = 'door-red';
+                if (day === 24 || day === 1) doorColorClass = 'door-special';
+                else if (day % 3 === 0) doorColorClass = 'door-gold';
+                else if (day % 2 === 0) doorColorClass = 'door-green';
+
+                const container = document.createElement('div');
+                container.className = `door-container ${isOpen ? 'is-open' : ''}`;
+                container.dataset.day = day;
+
+                container.innerHTML = `
+                    <div class="door-card">
+                        <!-- Interior revelado al abrir -->
+                        <div class="door-interior" data-action="view" data-day="${day}">
+                            <span class="text-2xl sm:text-3xl mb-1">${data.icon}</span>
+                            <span class="font-extrabold text-xs sm:text-sm line-clamp-2 leading-tight text-red-950">${data.title}</span>
+                            <span class="mt-1.5 text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-amber-900/10 text-red-900">
+                                Ver sorpresa
+                            </span>
+                        </div>
+
+                        <!-- Puerta frontal animada -->
+                        <div class="door-front ${doorColorClass}" data-action="open" data-day="${day}">
+                            <span class="font-christmas text-4xl sm:text-5xl font-bold text-amber-100 drop-shadow-[0_2px_4px_rgba(0,0,0,0.7)]">
+                                ${day}
+                            </span>
+                            <span class="text-[10px] uppercase tracking-widest text-amber-200/80 font-bold mt-1">
+                                Diciembre
+                            </span>
+                            <div class="door-knob"></div>
+                        </div>
+                    </div>
+                `;
+
+                calendarGrid.appendChild(container);
+            }
+
+            updateProgressUI();
+        }
+
+        function handleOpenDoor(day) {
+            const firstTime = !openedDoors.includes(day);
+            if (firstTime) {
+                openedDoors.push(day);
+                saveProgress();
+                const cardEl = calendarGrid.querySelector(`.door-container[data-day="${day}"]`);
+                if (cardEl) cardEl.classList.add('is-open');
+                updateProgressUI();
+                launchFestiveConfetti();
+            }
+
+            setTimeout(() => {
+                openSurpriseModal(day);
+            }, firstTime ? 380 : 0);
+        }
+
+        function openSurpriseModal(day) {
+            currentModalDay = day;
+            const data = getDayData(day);
+
+            modalBadge.textContent = `Día ${day} • ${data.category}`;
+            modalIcon.textContent = data.icon;
+            modalTitle.textContent = data.title;
+            modalContent.textContent = data.content;
+
+            modalIframeWrapper.classList.add('hidden');
+            modalIframe.src = 'about:blank';
+
+            if (data.hasUrl) {
+                modalWebSection.classList.remove('hidden');
+                modalOpenLink.href = data.url;
+
+                if (data.autoPreview) {
+                    modalIframeWrapper.classList.remove('hidden');
+                    modalIframe.src = data.url;
+                }
+            } else {
+                modalWebSection.classList.add('hidden');
+            }
+
+            surpriseModal.classList.remove('hidden');
+            surpriseModal.classList.add('flex');
+        }
+
+        function closeSurpriseModal() {
+            surpriseModal.classList.add('hidden');
+            surpriseModal.classList.remove('flex');
+            modalIframe.src = 'about:blank';
+        }
+
+        function initSnowCanvas() {
+            const canvas = document.getElementById('snow-canvas');
+            const ctx = canvas.getContext('2d');
+            let width = window.innerWidth;
+            let height = window.innerHeight;
+            canvas.width = width;
+            canvas.height = height;
+
+            const flakes = Array.from({ length: 90 }, () => ({
+                x: Math.random() * width,
+                y: Math.random() * height,
+                r: Math.random() * 2.5 + 1,
+                speedY: Math.random() * 1 + 0.4,
+                speedX: Math.random() * 0.6 - 0.3,
+                opacity: Math.random() * 0.6 + 0.2
+            }));
+
+            function drawSnow() {
+                ctx.clearRect(0, 0, width, height);
+                for (const f of flakes) {
+                    ctx.beginPath();
+                    ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+                    ctx.fillStyle = `rgba(255, 255, 255, ${f.opacity})`;
+                    ctx.fill();
+
+                    f.y += f.speedY;
+                    f.x += f.speedX;
+
+                    if (f.y > height) {
+                        f.y = -5;
+                        f.x = Math.random() * width;
+                    }
+                    if (f.x > width) f.x = 0;
+                    if (f.x < 0) f.x = width;
+                }
+                requestAnimationFrame(drawSnow);
+            }
+
+            window.addEventListener('resize', () => {
+                width = window.innerWidth;
+                height = window.innerHeight;
+                canvas.width = width;
+                canvas.height = height;
+            });
+
+            drawSnow();
+        }
+
+        // Eventos de la cuadrícula
+        calendarGrid.addEventListener('click', (e) => {
+            const openTarget = e.target.closest('[data-action="open"]');
+            if (openTarget) {
+                handleOpenDoor(Number(openTarget.dataset.day));
+                return;
+            }
+            const viewTarget = e.target.closest('[data-action="view"]');
+            if (viewTarget) {
+                openSurpriseModal(Number(viewTarget.dataset.day));
+            }
+        });
+
+        // Eventos del modal
+        modalCloseX.addEventListener('click', closeSurpriseModal);
+        modalCloseBtn.addEventListener('click', closeSurpriseModal);
+        surpriseModal.addEventListener('click', (e) => {
+            if (e.target === surpriseModal) closeSurpriseModal();
+        });
+
+        modalTogglePreview.addEventListener('click', () => {
+            if (!currentModalDay) return;
+            const data = getDayData(currentModalDay);
+            const isHidden = modalIframeWrapper.classList.contains('hidden');
+            if (isHidden && data.url) {
+                modalIframeWrapper.classList.remove('hidden');
+                modalIframe.src = data.url;
+            } else {
+                modalIframeWrapper.classList.add('hidden');
+                modalIframe.src = 'about:blank';
+            }
+        });
+
+        modalClosePreview.addEventListener('click', () => {
+            modalIframeWrapper.classList.add('hidden');
+            modalIframe.src = 'about:blank';
+        });
+
+        // Controles superiores
+        btnOpenAll.addEventListener('click', () => {
+            openedDoors = Array.from({ length: 24 }, (_, i) => i + 1);
+            saveProgress();
+            renderCalendar();
+            launchFestiveConfetti();
+        });
+
+        btnReset.addEventListener('click', () => {
+            resetModal.classList.remove('hidden');
+            resetModal.classList.add('flex');
+        });
+
+        cancelResetBtn.addEventListener('click', () => {
+            resetModal.classList.add('hidden');
+            resetModal.classList.remove('flex');
+        });
+
+        confirmResetBtn.addEventListener('click', () => {
+            openedDoors = [];
+            saveProgress();
+            renderCalendar();
+            resetModal.classList.add('hidden');
+            resetModal.classList.remove('flex');
+        });
+
+        window.addEventListener('DOMContentLoaded', () => {
+            loadProgress();
+            renderCalendar();
+            initSnowCanvas();
+        });
+    </script>
+</body>
+</html>
