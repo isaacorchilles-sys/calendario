@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="ca">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Una Carta Especial Per a Tu 💌</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Mountains+of+Christmas:wght@700&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+    <!-- Confetti suave al abrir el sobre -->
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+
+    <style>
+        body {
+            font-family: 'Nunito', sans-serif;
+            background: radial-gradient(circle at top, #3d1222 0%, #1f0912 55%, #0d0307 100%);
+            min-height: 100vh;
+            color: #fef3c7;
+            overflow-x: hidden;
+        }
+
+        .font-christmas {
+            font-family: 'Mountains of Christmas', cursive;
+        }
+
+        .font-handwriting {
+            font-family: 'Caveat', cursive;
+        }
+
+        /* Sobre interactivo */
+        .envelope-wrapper {
+            perspective: 1200px;
+        }
+
+        .envelope-flap {
+            transform-origin: top center;
+            transition: transform 0.85s cubic-bezier(0.34, 1.35, 0.64, 1);
+            clip-path: polygon(0 0, 100% 0, 50% 62%);
+        }
+
+        .envelope-open .envelope-flap {
+            transform: rotateX(180deg);
+            z-index: 0;
+        }
+
+        /* Sello de lacre */
+        .wax-seal {
+            background: radial-gradient(circle at 35% 35%, #ef4444, #991b1b 70%, #7f1d1d 100%);
+            box-shadow: 0 6px 16px rgba(0, 0, 0, 0.55), inset 0 2px 4px rgba(255, 255, 255, 0.35);
+            transition: transform 0.35s ease, opacity 0.45s ease;
+        }
+
+        .envelope-wrapper:hover .wax-seal {
+            transform: scale(1.08);
+        }
+
+        .envelope-open .wax-seal {
+            opacity: 0;
+            transform: scale(0.5);
+            pointer-events: none;
+        }
+
+        /* Papel de carta */
+        @keyframes letterReveal {
+            0% { opacity: 0; transform: translateY(24px) scale(0.96); }
+            100% { opacity: 1; transform: translateY(0) scale(1); }
+        }
+
+        .letter-paper {
+            background: linear-gradient(180deg, #fffdf7 0%, #f9eed2 100%);
+            box-shadow: 0 22px 50px rgba(0, 0, 0, 0.65), inset 0 0 30px rgba(217, 119, 6, 0.12);
+            animation: letterReveal 0.65s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+        }
+
+        /* Corazones flotantes de fondo */
+        @keyframes floatHeart {
+            0% { transform: translateY(0) scale(0.9); opacity: 0; }
+            20% { opacity: 0.55; }
+            85% { opacity: 0.4; }
+            100% { transform: translateY(-105vh) scale(1.15); opacity: 0; }
+        }
+
+        .floating-heart {
+            position: fixed;
+            bottom: -30px;
+            pointer-events: none;
+            z-index: 1;
+            animation: floatHeart linear infinite;
+        }
+    </style>
+</head>
+<body class="relative py-8 px-4 sm:px-6 flex flex-col items-center justify-center">
+
+    <!-- Contenedor de corazones y destellos flotantes -->
+    <div id="ambient-hearts" aria-hidden="true"></div>
+
+    <div class="relative z-10 w-full max-w-xl mx-auto text-center">
+        <!-- Encabezado -->
+        <header class="mb-6">
+            <div class="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-rose-950/80 border border-amber-400/35 text-amber-200 text-xs font-extrabold uppercase tracking-wider mb-2 shadow-md">
+                <span>💌</span> Dia 18 • Correu Especial del Pol Nord
+            </div>
+            <h1 class="font-christmas text-4xl sm:text-6xl font-bold text-amber-300 drop-shadow-[0_4px_14px_rgba(0,0,0,0.75)]">
+                Un Missatge Per a Tu
+            </h1>
+            <p id="subtitle-hint" class="text-amber-100/80 text-sm sm:text-base mt-1">
+                Toca el segell de lacre per a obrir la teua carta secreta...
+            </p>
+        </header>
+
+        <!-- Estado 1: Sobre cerrado interactivo -->
+        <div id="envelope-stage" class="envelope-wrapper mx-auto w-full max-w-md cursor-pointer select-none my-4" role="button" tabindex="0" aria-label="Obrir sobre amb carta">
+            <div class="relative w-full h-64 sm:h-72 rounded-3xl bg-gradient-to-b from-[#9f1239] to-[#700c28] border-2 border-amber-400/50 shadow-2xl overflow-hidden flex items-center justify-center">
+                
+                <!-- Líneas interiores del sobre -->
+                <div class="absolute inset-0 opacity-25 pointer-events-none" style="background: linear-gradient(32deg, transparent 49%, #fbbf24 50%, transparent 51%), linear-gradient(148deg, transparent 49%, #fbbf24 50%, transparent 51%);"></div>
+
+                <!-- Solapa superior que gira al abrir -->
+                <div class="envelope-flap absolute inset-0 bg-gradient-to-b from-[#be123c] to-[#881337] border-b border-amber-300/40 z-10 shadow-lg"></div>
+
+                <!-- Etiqueta destinatario en el sobre -->
+                <div class="relative z-20 mt-20 px-5 py-2.5 rounded-2xl bg-amber-50/95 text-stone-900 border border-amber-400 shadow-md">
+                    <p class="text-[10px] uppercase tracking-widest font-extrabold text-rose-700">Per a:</p>
+                    <p id="envelope-to" class="font-handwriting text-2xl sm:text-3xl font-bold text-stone-900 leading-none">
+                        La meua persona favorita ❤️
+                    </p>
+                </div>
+
+                <!-- Sello de lacre dorado/rojo en el centro -->
+                <div class="wax-seal absolute top-[44%] left-1/2 -translate-x-1/2 -translate-y-1/2 z-30 w-16 h-16 sm:w-20 sm:h-20 rounded-full border-2 border-amber-300/80 flex items-center justify-center">
+                    <span class="text-2xl sm:text-3xl drop-shadow">❤️</span>
+                </div>
+            </div>
+
+            <p class="mt-3 text-xs font-bold text-amber-300/85 animate-pulse">
+                ✨ Prem sobre el sobre per a trencar el segell ✨
+            </p>
+        </div>
+
+        <!-- Estado 2: Carta desplegada -->
+        <article id="letter-stage" class="hidden letter-paper relative w-full rounded-3xl p-6 sm:p-9 text-left text-stone-800 border-2 border-amber-400">
+            <!-- Detalles decorativos en las esquinas -->
+            <div class="flex items-center justify-between border-b border-amber-900/15 pb-3 mb-5">
+                <span class="text-xs font-extrabold uppercase tracking-widest text-rose-800">
+                    18 de Desembre • Amb tot el meu estima
+                </span>
+                <span class="text-2xl">🎄</span>
+            </div>
+
+            <!-- Saludo manuscrito -->
+            <h2 id="letter-greeting" class="font-handwriting text-3xl sm:text-4xl font-bold text-rose-900 mb-4">
+                Hola, princesa:
+            </h2>
+
+            <!-- Cuerpo de la carta -->
+            <div id="letter-body" class="space-y-3.5 text-stone-800 text-base sm:text-lg leading-relaxed font-medium">
+                <!-- Se rellena desde el bloque editable del script -->
+            </div>
+
+            <!-- Firma -->
+            <div class="mt-6 pt-4 border-t border-amber-900/15 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+                <div>
+                    <p class="text-xs uppercase tracking-wider text-stone-500 font-bold">Sempre teu,</p>
+                    <p id="letter-signature" class="font-handwriting text-3xl font-bold text-rose-800">
+                        Qui més t'estima ❤️
+                    </p>
+                </div>
+
+                <!-- Botón de abrazo / beso extra -->
+                <button id="btn-extra-love" type="button" class="px-4 py-2.5 rounded-2xl bg-gradient-to-r from-rose-600 to-red-700 hover:from-rose-500 hover:to-red-600 text-white font-extrabold text-xs sm:text-sm shadow-md transition-all active:scale-95 cursor-pointer self-start sm:self-auto">
+                    💖 Enviar una abraçada
+                </button>
+            </div>
+
+            <!-- Vale / Sorpresa extra oculta al pulsar el botón -->
+            <div id="secret-coupon" class="hidden mt-5 p-4 rounded-2xl bg-rose-50 border-2 border-dashed border-rose-400 text-center">
+                <p class="text-xs font-extrabold uppercase tracking-wider text-rose-700 mb-1">🎟️ Val Especial Desbloquejat</p>
+                <p id="coupon-text" class="text-sm sm:text-base font-bold text-stone-900">
+                    Bescanviable hui mateix per una abraçada gegant, molts besos i el que tu tries fer junts.
+                </p>
+            </div>
+        </article>
+    </div>
+
+    <script>
+        /* =========================================================================
+         * ✍️ PERSONALITZA ACÍ LA TEUA CARTA PER AL DIA 18 (OPCIONAL)
+         * =========================================================================
+         * Pots canviar el nom al sobre, la salutació, els paràgrafs i la firma.
+         * ========================================================================= */
+        const MI_CARTA = {
+            destinatario: "La meua persona favorita ❤️",
+            saludo: "Hola, princesa:",
+            parrafos: [
+                "Volia aprofitar aquesta casella del calendari per a recordar-te el moltíssim que signifiques per a mi i el feliç que em fa compartir cada dia amb tu.",
+                "Amb tu qualsevol pla senzill es converteix en el meu moment favorit. Gràcies pel teu somriure, per cuidar-me i per omplir la meua vida de tanta llum.",
+                "Tant de bo aquest Nadal siga només un més de tots els que ens queden per celebrar junts."
+            ],
+            firma: "T'estime moltíssim ❤️",
+            valeEspecial: "🎟️ Val bescanviable hui mateix per una abraçada infinita, molts besos i el teu pla favorit junts."
+        };
+
+        const envelopeStage = document.getElementById('envelope-stage');
+        const letterStage = document.getElementById('letter-stage');
+        const subtitleHint = document.getElementById('subtitle-hint');
+        const envelopeTo = document.getElementById('envelope-to');
+        const letterGreeting = document.getElementById('letter-greeting');
+        const letterBody = document.getElementById('letter-body');
+        const letterSignature = document.getElementById('letter-signature');
+        const btnExtraLove = document.getElementById('btn-extra-love');
+        const secretCoupon = document.getElementById('secret-coupon');
+        const couponText = document.getElementById('coupon-text');
+
+        // Rellenar datos de la carta
+        envelopeTo.textContent = MI_CARTA.destinatario;
+        letterGreeting.textContent = MI_CARTA.saludo;
+        letterSignature.textContent = MI_CARTA.firma;
+        couponText.textContent = MI_CARTA.valeEspecial;
+
+        letterBody.innerHTML = MI_CARTA.parrafos
+            .map(texto => `<p>${texto}</p>`)
+            .join('');
+
+        let isOpened = false;
+
+        function openEnvelope() {
+            if (isOpened) return;
+            isOpened = true;
+
+            envelopeStage.classList.add('envelope-open');
+            subtitleHint.textContent = 'Carta oberta! Llig-la a poc a poc...';
+
+            if (typeof confetti === 'function') {
+                confetti({
+                    particleCount: 70,
+                    spread: 75,
+                    origin: { y: 0.55 },
+                    colors: ['#fb7185', '#facc15', '#fda4af', '#ffffff']
+                });
+            }
+
+            setTimeout(() => {
+                envelopeStage.classList.add('hidden');
+                letterStage.classList.remove('hidden');
+            }, 650);
+        }
+
+        envelopeStage.addEventListener('click', openEnvelope);
+        envelopeStage.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                openEnvelope();
+            }
+        });
+
+        btnExtraLove.addEventListener('click', () => {
+            secretCoupon.classList.remove('hidden');
+            btnExtraLove.textContent = '✨ Abraçada enviada!';
+            if (typeof confetti === 'function') {
+                confetti({
+                    particleCount: 55,
+                    spread: 65,
+                    origin: { y: 0.7 },
+                    colors: ['#f43f5e', '#fbbf24', '#ffffff']
+                });
+            }
+        });
+
+        // Corazones y destellos suaves flotando en el fondo
+        function initFloatingHearts() {
+            const container = document.getElementById('ambient-hearts');
+            const symbols = ['❤️', '✨', '💌', '❄️'];
+
+            setInterval(() => {
+                const el = document.createElement('span');
+                el.className = 'floating-heart';
+                el.textContent = symbols[Math.floor(Math.random() * symbols.length)];
+                el.style.left = `${Math.random() * 96 + 2}%`;
+                el.style.fontSize = `${Math.random() * 12 + 12}px`;
+                const duration = Math.random() * 5 + 7;
+                el.style.animationDuration = `${duration}s`;
+                container.appendChild(el);
+
+                setTimeout(() => el.remove(), duration * 1000);
+            }, 900);
+        }
+
+        initFloatingHearts();
+    </script>
+</body>
+</html>
