@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Noche de Cine Navideño 🎬</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Mountains+of+Christmas:wght@700&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+    <!-- Confetti para cuando salga la película ganadora -->
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+
+    <style>
+        body {
+            font-family: 'Nunito', sans-serif;
+            background: radial-gradient(circle at top, #3b0d18 0%, #1c080d 55%, #0b0305 100%);
+            min-height: 100vh;
+            color: #fef3c7;
+            overflow-x: hidden;
+        }
+
+        .font-christmas {
+            font-family: 'Mountains of Christmas', cursive;
+        }
+
+        /* Tira perforada de cine decorativa */
+        .film-strip {
+            background-image: repeating-linear-gradient(
+                90deg,
+                transparent 0px,
+                transparent 12px,
+                rgba(251, 191, 36, 0.25) 12px,
+                rgba(251, 191, 36, 0.25) 20px
+            );
+            height: 8px;
+        }
+
+        @keyframes popWinner {
+            0% { transform: scale(0.92); opacity: 0; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        .winner-card {
+            animation: popWinner 0.35s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+        }
+    </style>
+</head>
+<body class="py-6 sm:py-10 px-4 sm:px-6">
+
+    <div class="max-w-4xl mx-auto">
+        <!-- Cabecera estilo cartelera de cine -->
+        <header class="text-center mb-7">
+            <div class="inline-flex items-center gap-2 px-4 py-1 rounded-full bg-amber-500/15 border border-amber-400/40 text-amber-300 text-xs font-extrabold uppercase tracking-wider mb-2">
+                <span>🍿</span> Manta, palomitas y tú <span>🎬</span>
+            </div>
+            <h1 class="font-christmas text-5xl sm:text-6xl font-bold text-amber-300 drop-shadow-[0_4px_14px_rgba(0,0,0,0.75)]">
+                Cartelera de Navidad
+            </h1>
+            <p class="mt-2 text-amber-100/85 text-sm sm:text-base max-w-xl mx-auto">
+                Marcad las películas que más os apetezca ver juntos o dejad que el destino elija la sesión de hoy.
+            </p>
+        </header>
+
+        <!-- Barra de filtros, ruleta y añadir película -->
+        <section class="bg-stone-950/75 border border-amber-400/30 rounded-3xl p-4 sm:p-5 shadow-2xl backdrop-blur-md mb-6">
+            <div class="film-strip rounded-full mb-4 opacity-70"></div>
+
+            <div class="flex flex-col md:flex-row items-center justify-between gap-4">
+                <!-- Filtros por categoría -->
+                <div id="filter-bar" class="flex flex-wrap items-center justify-center gap-2">
+                    <button type="button" data-filter="all" class="filter-btn px-3.5 py-1.5 rounded-full bg-amber-400 text-stone-950 font-extrabold text-xs sm:text-sm transition-all cursor-pointer">
+                        Todas
+                    </button>
+                    <button type="button" data-filter="romantic" class="filter-btn px-3.5 py-1.5 rounded-full bg-stone-900 border border-amber-400/25 text-amber-200 hover:border-amber-400 font-bold text-xs sm:text-sm transition-all cursor-pointer">
+                        ❤️ Románticas
+                    </button>
+                    <button type="button" data-filter="comedy" class="filter-btn px-3.5 py-1.5 rounded-full bg-stone-900 border border-amber-400/25 text-amber-200 hover:border-amber-400 font-bold text-xs sm:text-sm transition-all cursor-pointer">
+                        😂 Comedia
+                    </button>
+                    <button type="button" data-filter="animation" class="filter-btn px-3.5 py-1.5 rounded-full bg-stone-900 border border-amber-400/25 text-amber-200 hover:border-amber-400 font-bold text-xs sm:text-sm transition-all cursor-pointer">
+                        ✨ Animación
+                    </button>
+                    <button type="button" data-filter="selected" class="filter-btn px-3.5 py-1.5 rounded-full bg-stone-900 border border-rose-400/35 text-rose-200 hover:border-rose-400 font-bold text-xs sm:text-sm transition-all cursor-pointer">
+                        🎟️ Nuestra lista (<span id="selected-count">0</span>)
+                    </button>
+                </div>
+
+                <!-- Botón de sorteo aleatorio -->
+                <button id="btn-random-movie" type="button" class="w-full md:w-auto px-5 py-2.5 rounded-2xl bg-gradient-to-r from-red-600 via-rose-600 to-amber-500 hover:from-red-500 hover:to-amber-400 text-white font-extrabold text-xs sm:text-sm shadow-lg transition-all active:scale-95 flex items-center justify-center gap-2 cursor-pointer shrink-0">
+                    <span>🎲</span> Elegir peli al azar
+                </button>
+            </div>
+
+            <!-- Añadir película propia rápidamente -->
+            <form id="add-movie-form" class="mt-4 pt-4 border-t border-amber-400/15 flex flex-col sm:flex-row gap-2.5">
+                <input id="custom-movie-title" type="text" maxlength="70" placeholder="Añadir otra peli que nos apetezca ver..." class="flex-1 px-4 py-2 rounded-xl bg-stone-900/90 border border-amber-400/25 text-amber-50 placeholder-amber-200/40 text-xs sm:text-sm focus:outline-none focus:border-amber-400">
+                <select id="custom-movie-genre" class="px-3 py-2 rounded-xl bg-stone-900/90 border border-amber-400/25 text-amber-200 text-xs sm:text-sm focus:outline-none focus:border-amber-400">
+                    <option value="romantic">❤️ Romántica</option>
+                    <option value="comedy">😂 Comedia</option>
+                    <option value="animation">✨ Animación</option>
+                </select>
+                <button type="submit" class="px-4 py-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/50 text-amber-200 font-extrabold text-xs sm:text-sm transition-all cursor-pointer">
+                    + Añadir
+                </button>
+            </form>
+        </section>
+
+        <!-- Cuadrícula de películas -->
+        <main id="movies-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            <!-- Tarjetas generadas dinámicamente -->
+        </main>
+
+        <!-- Barra resumen inferior cuando hay seleccionadas -->
+        <footer class="mt-8 text-center text-xs text-amber-200/65">
+            <p>Consejo: Si marcáis varias con 🎟️, el botón <strong class="text-amber-300">Elegir peli al azar</strong> sorteará solo entre vuestras favoritas.</p>
+        </footer>
+    </div>
+
+    <!-- Modal de Película Elegida -->
+    <div id="winner-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/80 backdrop-blur-sm" role="dialog" aria-modal="true">
+        <div class="winner-card relative w-full max-w-md rounded-3xl bg-gradient-to-b from-[#2b0912] to-[#140408] border-2 border-amber-400 p-6 sm:p-7 text-center shadow-2xl">
+            <div class="inline-block px-3 py-1 rounded-full bg-amber-400/20 border border-amber-400/40 text-amber-300 text-xs font-extrabold uppercase tracking-wider mb-3">
+                🎟️ Entrada de Cine para Dos
+            </div>
+            <div id="winner-icon" class="text-6xl mb-2">🎬</div>
+            <h2 id="winner-title" class="font-christmas text-4xl font-bold text-amber-300 leading-tight">
+                Título de la película
+            </h2>
+            <p id="winner-meta" class="text-xs font-bold text-rose-300 uppercase tracking-wider mt-1">
+                Género • Año
+            </p>
+            <p id="winner-desc" class="mt-4 text-amber-100/90 text-sm sm:text-base bg-black/30 rounded-2xl p-4 border border-amber-400/20">
+                Sinopsis corta aquí.
+            </p>
+
+            <div class="mt-6 flex flex-col sm:flex-row items-center justify-center gap-2.5">
+                <button id="btn-reroll" type="button" class="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-stone-800 hover:bg-stone-700 border border-amber-400/30 text-amber-200 font-bold text-xs sm:text-sm transition-all cursor-pointer">
+                    🎲 Probar otra
+                </button>
+                <button id="btn-close-winner" type="button" class="w-full sm:w-auto px-6 py-2.5 rounded-xl bg-gradient-to-r from-amber-400 to-yellow-500 hover:from-amber-300 hover:to-yellow-400 text-stone-950 font-extrabold text-xs sm:text-sm shadow-lg transition-all cursor-pointer">
+                    ¡Preparamos las palomitas! 🍿
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const STORAGE_KEY_MOVIES = 'navidad_peliculas_seleccionadas_v1';
+        const STORAGE_KEY_CUSTOM = 'navidad_peliculas_extra_v1';
+
+        const BASE_MOVIES = [
+            { id: 1, title: "Love Actually", year: "2003", genre: "romantic", genreLabel: "Romántica", icon: "💌", platform: "Prime Video / Apple TV", desc: "Diez historias de amor entrelazadas en Londres durante las semanas previas a Navidad." },
+            { id: 2, title: "The Holiday (Vacaciones)", year: "2006", genre: "romantic", genreLabel: "Romántica", icon: "🏡", platform: "Netflix / Prime Video", desc: "Dos mujeres intercambian sus casas en Inglaterra y Los Ángeles por Navidad y encuentran el amor inesperado." },
+            { id: 3, title: "Solo en Casa", year: "1990", genre: "comedy", genreLabel: "Comedia", icon: "🏠", platform: "Disney+", desc: "El pequeño Kevin defiende su casa de dos torpes ladrones con las trampas más ingeniosas." },
+            { id: 4, title: "Klaus", year: "2019", genre: "animation", genreLabel: "Animación", icon: "✉️", platform: "Netflix", desc: "Una preciosa y emotiva historia sobre la amistad entre un cartero y un misterioso carpintero fabricante de juguetes." },
+            { id: 5, title: "El Grinch", year: "2000", genre: "comedy", genreLabel: "Comedia", icon: "💚", platform: "Prime Video / Movistar+", desc: "Una criatura gruñona intenta robar la Navidad en Villaquién, hasta que descubre su verdadero significado." },
+            { id: 6, title: "Polar Express", year: "2004", genre: "animation", genreLabel: "Animación", icon: "🚂", platform: "Max / Prime Video", desc: "Un viaje mágico en tren hacia el Polo Norte en plena Nochebuena." },
+            { id: 7, title: "Last Christmas", year: "2019", genre: "romantic", genreLabel: "Romántica", icon: "✨", platform: "Netflix / Prime Video", desc: "Una joven que trabaja como elfo en una tienda navideña conoce a un misterioso chico que cambia su vida." },
+            { id: 8, title: "Elf", year: "2003", genre: "comedy", genreLabel: "Comedia", icon: "🧝", platform: "Max / Prime Video", desc: "Un humano criado entre elfos en el Polo Norte viaja a Nueva York para encontrar a su verdadero padre." },
+            { id: 9, title: "Crónicas de Navidad", year: "2018", genre: "comedy", genreLabel: "Aventura / Comedia", icon: "🎅", platform: "Netflix", desc: "Dos hermanos intentan grabar a Papá Noel en Nochebuena y terminan ayudándole a salvar la Navidad." }
+        ];
+
+        let customMovies = [];
+        let selectedIds = [];
+        let activeFilter = 'all';
+
+        const moviesGrid = document.getElementById('movies-grid');
+        const selectedCountEl = document.getElementById('selected-count');
+        const filterBtns = document.querySelectorAll('.filter-btn');
+        const btnRandomMovie = document.getElementById('btn-random-movie');
+        const addMovieForm = document.getElementById('add-movie-form');
+        const customMovieTitle = document.getElementById('custom-movie-title');
+        const customMovieGenre = document.getElementById('custom-movie-genre');
+
+        const winnerModal = document.getElementById('winner-modal');
+        const winnerIcon = document.getElementById('winner-icon');
+        const winnerTitle = document.getElementById('winner-title');
+        const winnerMeta = document.getElementById('winner-meta');
+        const winnerDesc = document.getElementById('winner-desc');
+        const btnReroll = document.getElementById('btn-reroll');
+        const btnCloseWinner = document.getElementById('btn-close-winner');
+
+        function loadState() {
+            try {
+                const savedSel = JSON.parse(localStorage.getItem(STORAGE_KEY_MOVIES) || '[]');
+                if (Array.isArray(savedSel)) selectedIds = savedSel;
+                const savedCust = JSON.parse(localStorage.getItem(STORAGE_KEY_CUSTOM) || '[]');
+                if (Array.isArray(savedCust)) customMovies = savedCust;
+            } catch (e) {
+                selectedIds = [];
+                customMovies = [];
+            }
+        }
+
+        function saveState() {
+            try {
+                localStorage.setItem(STORAGE_KEY_MOVIES, JSON.stringify(selectedIds));
+                localStorage.setItem(STORAGE_KEY_CUSTOM, JSON.stringify(customMovies));
+            } catch (e) {}
+        }
+
+        function getAllMovies() {
+            return [...customMovies, ...BASE_MOVIES];
+        }
+
+        function toggleSelectMovie(id) {
+            if (selectedIds.includes(id)) {
+                selectedIds = selectedIds.filter(item => item !== id);
+            } else {
+                selectedIds.push(id);
+            }
+            saveState();
+            renderMovies();
+        }
+
+        function renderMovies() {
+            const all = getAllMovies();
+            selectedCountEl.textContent = selectedIds.length;
+
+            const filtered = all.filter(movie => {
+                if (activeFilter === 'selected') return selectedIds.includes(movie.id);
+                if (activeFilter === 'all') return true;
+                return movie.genre === activeFilter;
+            });
+
+            moviesGrid.innerHTML = '';
+
+            if (filtered.length === 0) {
+                moviesGrid.innerHTML = `
+                    <div class="col-span-full text-center py-12 bg-stone-950/50 border border-amber-400/20 rounded-3xl">
+                        <p class="text-3xl mb-2">🎟️</p>
+                        <p class="text-amber-200 font-bold">Aún no habéis marcado ninguna película en esta sección.</p>
+                        <p class="text-xs text-amber-200/65 mt-1">Pulsa en cualquier tarjeta para añadirla a vuestra lista.</p>
+                    </div>
+                `;
+                return;
+            }
+
+            filtered.forEach(movie => {
+                const isSelected = selectedIds.includes(movie.id);
+                const card = document.createElement('article');
+                card.className = `group relative rounded-2xl p-5 border-2 transition-all cursor-pointer flex flex-col justify-between ${
+                    isSelected
+                        ? 'bg-gradient-to-b from-rose-950/90 to-stone-950/95 border-amber-400 shadow-[0_0_20px_rgba(251,191,36,0.25)] -translate-y-0.5'
+                        : 'bg-stone-950/70 hover:bg-stone-900/85 border-amber-400/20 hover:border-amber-400/55'
+                }`;
+
+                card.innerHTML = `
+                    <div>
+                        <div class="flex items-start justify-between gap-2 mb-3">
+                            <span class="text-3xl">${movie.icon}</span>
+                            <span class="px-2.5 py-1 rounded-full text-[11px] font-extrabold transition-colors ${
+                                isSelected
+                                    ? 'bg-amber-400 text-stone-950'
+                                    : 'bg-stone-800 text-amber-200/80 group-hover:bg-amber-400/20'
+                            }">
+                                ${isSelected ? '🎟️ Elegida' : '+ Escoger'}
+                            </span>
+                        </div>
+
+                        <h2 class="font-extrabold text-lg text-amber-100 leading-snug">
+                            ${movie.title}
+                        </h2>
+                        <p class="text-xs font-bold text-rose-300/90 mt-0.5">
+                            ${movie.genreLabel} • ${movie.year}
+                        </p>
+                        <p class="text-xs sm:text-sm text-amber-100/80 mt-2.5 leading-relaxed">
+                            ${movie.desc}
+                        </p>
+                    </div>
+
+                    <div class="mt-4 pt-3 border-t border-amber-400/15 flex items-center justify-between text-[11px] text-amber-300/75">
+                        <span>📺 ${movie.platform}</span>
+                        <span class="font-bold">${isSelected ? 'En nuestra lista ❤️' : 'Tocar para marcar'}</span>
+                    </div>
+                `;
+
+                card.addEventListener('click', () => toggleSelectMovie(movie.id));
+                moviesGrid.appendChild(card);
+            });
+        }
+
+        function pickRandomMovie() {
+            const all = getAllMovies();
+            const pool = selectedIds.length > 0
+                ? all.filter(m => selectedIds.includes(m.id))
+                : all;
+
+            if (pool.length === 0) return;
+
+            const chosen = pool[Math.floor(Math.random() * pool.length)];
+            winnerIcon.textContent = chosen.icon;
+            winnerTitle.textContent = chosen.title;
+            winnerMeta.textContent = `${chosen.genreLabel} • ${chosen.year} • ${chosen.platform}`;
+            winnerDesc.textContent = chosen.desc;
+
+            winnerModal.classList.remove('hidden');
+            winnerModal.classList.add('flex');
+
+            if (typeof confetti === 'function') {
+                confetti({
+                    particleCount: 60,
+                    spread: 70,
+                    origin: { y: 0.6 },
+                    colors: ['#facc15', '#fb7185', '#ffffff']
+                });
+            }
+        }
+
+        // Filtros
+        filterBtns.forEach(btn => {
+            btn.addEventListener('click', () => {
+                activeFilter = btn.dataset.filter;
+                filterBtns.forEach(b => {
+                    b.classList.remove('bg-amber-400', 'text-stone-950', 'font-extrabold');
+                    b.classList.add('bg-stone-900', 'text-amber-200', 'font-bold');
+                });
+                btn.classList.add('bg-amber-400', 'text-stone-950', 'font-extrabold');
+                btn.classList.remove('bg-stone-900', 'text-amber-200', 'font-bold');
+                renderMovies();
+            });
+        });
+
+        // Añadir película personalizada
+        addMovieForm.addEventListener('submit', (e) => {
+            e.preventDefault();
+            const title = customMovieTitle.value.trim();
+            if (!title) return;
+
+            const genreMap = {
+                romantic: { label: 'Romántica', icon: '❤️' },
+                comedy: { label: 'Comedia', icon: '😂' },
+                animation: { label: 'Animación', icon: '✨' }
+            };
+            const genre = customMovieGenre.value;
+            const info = genreMap[genre] || genreMap.romantic;
+
+            const newMovie = {
+                id: Date.now(),
+                title,
+                year: 'Nuestra elección',
+                genre,
+                genreLabel: info.label,
+                icon: info.icon,
+                platform: 'Noche de cine en casa',
+                desc: 'Propuesta especial añadida a nuestra cartelera navideña.'
+            };
+
+            customMovies.unshift(newMovie);
+            selectedIds.push(newMovie.id);
+            saveState();
+
+            customMovieTitle.value = '';
+            renderMovies();
+        });
+
+        btnRandomMovie.addEventListener('click', pickRandomMovie);
+        btnReroll.addEventListener('click', pickRandomMovie);
+        btnCloseWinner.addEventListener('click', () => {
+            winnerModal.classList.add('hidden');
+            winnerModal.classList.remove('flex');
+        });
+        winnerModal.addEventListener('click', (e) => {
+            if (e.target === winnerModal) {
+                winnerModal.classList.add('hidden');
+                winnerModal.classList.remove('flex');
+            }
+        });
+
+        loadState();
+        renderMovies();
+    </script>
+</body>
+</html>
