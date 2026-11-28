@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Copos de Nieve Mágicos ❄️</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Mountains+of+Christmas:wght@700&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+
+    <style>
+        body {
+            font-family: 'Nunito', sans-serif;
+            background: radial-gradient(ellipse at top, #17375e 0%, #0b1c36 55%, #040a17 100%);
+            min-height: 100vh;
+            overflow: hidden;
+            color: #f0f9ff;
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: manipulation;
+        }
+
+        .font-christmas {
+            font-family: 'Mountains of Christmas', cursive;
+        }
+
+        #snow-universe {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            display: block;
+            z-index: 1;
+            cursor: crosshair;
+        }
+
+        /* Estilo de controles deslizantes */
+        input[type="range"] {
+            accent-color: #7dd3fc;
+        }
+
+        @keyframes floatToast {
+            0% { opacity: 0; transform: translate(-50%, 10px) scale(0.95); }
+            15% { opacity: 1; transform: translate(-50%, 0) scale(1); }
+            85% { opacity: 1; transform: translate(-50%, -4px) scale(1); }
+            100% { opacity: 0; transform: translate(-50%, -14px) scale(0.98); }
+        }
+
+        .wish-toast {
+            animation: floatToast 3.6s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+        }
+    </style>
+</head>
+<body class="relative flex flex-col justify-between min-h-screen">
+
+    <!-- Lienzo principal interactivo -->
+    <canvas id="snow-universe"></canvas>
+
+    <!-- Cabecera superior flotante -->
+    <header class="relative z-10 text-center pt-5 sm:pt-7 px-4 pointer-events-none">
+        <div class="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-sky-950/75 border border-sky-400/35 text-sky-200 text-xs font-bold uppercase tracking-wider mb-1.5 backdrop-blur-md shadow-lg">
+            <span>❄️</span> Ningún copo es igual a otro
+        </div>
+        <h1 class="font-christmas text-4xl sm:text-6xl font-bold text-sky-100 drop-shadow-[0_4px_14px_rgba(56,189,248,0.45)]">
+            Lluvia de Copos de Nieve
+        </h1>
+        <p class="text-sky-200/85 text-xs sm:text-sm max-w-md mx-auto mt-1">
+            Toca o desliza por el cielo para crear copos de cristal únicos y pedir un deseo invernal.
+        </p>
+    </header>
+
+    <!-- Burbuja flotante de deseos al crear copos -->
+    <div id="wish-container" class="fixed top-1/3 left-1/2 z-20 pointer-events-none w-full max-w-sm px-4"></div>
+
+    <!-- Panel inferior de controles -->
+    <footer class="relative z-10 p-4 sm:p-6 flex justify-center">
+        <div class="w-full max-w-2xl bg-slate-950/75 border border-sky-400/30 rounded-3xl p-4 sm:p-5 backdrop-blur-md shadow-2xl">
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 items-center">
+                
+                <!-- Control de intensidad -->
+                <div class="flex flex-col gap-1">
+                    <div class="flex justify-between text-xs font-bold text-sky-200">
+                        <span>🌨️ Intensidad</span>
+                        <span id="density-label">Media</span>
+                    </div>
+                    <input id="density-slider" type="range" min="30" max="220" value="95" class="w-full cursor-pointer">
+                </div>
+
+                <!-- Control de viento -->
+                <div class="flex flex-col gap-1">
+                    <div class="flex justify-between text-xs font-bold text-sky-200">
+                        <span>🌬️ Brisa / Viento</span>
+                        <span id="wind-label">Suave</span>
+                    </div>
+                    <input id="wind-slider" type="range" min="-3" max="3" step="0.2" value="0.4" class="w-full cursor-pointer">
+                </div>
+
+                <!-- Botones de acción -->
+                <div class="flex items-center justify-center sm:justify-end gap-2">
+                    <button id="btn-blizzard" type="button" class="px-3.5 py-2.5 rounded-xl bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-400 hover:to-blue-500 text-slate-950 font-extrabold text-xs sm:text-sm shadow-lg transition-all active:scale-95 cursor-pointer flex items-center gap-1.5">
+                        <span>✨</span> Ráfaga mágica
+                    </button>
+                    <button id="btn-aurora" type="button" class="px-3 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-sky-400/30 text-sky-200 font-bold text-xs sm:text-sm transition-all active:scale-95 cursor-pointer" title="Cambiar cielo nocturno">
+                        🌌 Cielo
+                    </button>
+                </div>
+            </div>
+
+            <div class="mt-3 pt-2.5 border-t border-sky-400/15 flex items-center justify-between text-[11px] sm:text-xs text-sky-200/75">
+                <span>Copos creados por ti: <strong id="created-count" class="text-sky-300">0</strong></span>
+                <span>Pulsa en cualquier parte de la pantalla ❄️</span>
+            </div>
+        </div>
+    </footer>
+
+    <script>
+        const canvas = document.getElementById('snow-universe');
+        const ctx = canvas.getContext('2d');
+
+        const densitySlider = document.getElementById('density-slider');
+        const densityLabel = document.getElementById('density-label');
+        const windSlider = document.getElementById('wind-slider');
+        const windLabel = document.getElementById('wind-label');
+        const btnBlizzard = document.getElementById('btn-blizzard');
+        const btnAurora = document.getElementById('btn-aurora');
+        const createdCountEl = document.getElementById('created-count');
+        const wishContainer = document.getElementById('wish-container');
+
+        let width = window.innerWidth;
+        let height = window.innerHeight;
+        canvas.width = width;
+        canvas.height = height;
+
+        let targetCount = Number(densitySlider.value);
+        let windSpeed = Number(windSlider.value);
+        let createdByUser = 0;
+        let skyThemeIndex = 0;
+
+        const SKY_THEMES = [
+            'radial-gradient(ellipse at top, #17375e 0%, #0b1c36 55%, #040a17 100%)',
+            'radial-gradient(ellipse at top, #134e4a 0%, #0f2942 50%, #040914 100%)',
+            'radial-gradient(ellipse at top, #311042 0%, #161b3d 55%, #050711 100%)'
+        ];
+
+        const WISH_MESSAGES = [
+            "❄️ Que cada día de este invierno nos regale un recuerdo bonito.",
+            "✨ Eres mi persona favorita para compartir el frío y una manta.",
+            "💙 Como este copo de nieve, no hay nadie en el mundo igual que tú.",
+            "🌟 Pide un deseo mientras cae este copo...",
+            "🧣 Un abrazo tuyo derrite cualquier invierno.",
+            "🎄 Qué suerte poder vivir esta Navidad contigo."
+        ];
+
+        const ambientFlakes = [];
+        const crystalFlakes = [];
+
+        function createAmbientFlake(startTop = false) {
+            return {
+                x: Math.random() * width,
+                y: startTop ? -10 : Math.random() * height,
+                r: Math.random() * 2.8 + 0.8,
+                vy: Math.random() * 1.3 + 0.45,
+                driftOffset: Math.random() * Math.PI * 2,
+                driftSpeed: Math.random() * 0.02 + 0.008,
+                alpha: Math.random() * 0.65 + 0.25,
+                isDetailed: Math.random() < 0.16,
+                rotation: Math.random() * Math.PI * 2,
+                rotSpeed: (Math.random() - 0.5) * 0.02,
+                branches: Math.random() < 0.7 ? 6 : 8,
+                seed: Math.random()
+            };
+        }
+
+        // Inicializar nieve ambiental
+        for (let i = 0; i < targetCount; i++) {
+            ambientFlakes.push(createAmbientFlake(false));
+        }
+
+        /**
+         * Dibuja un copo de nieve cristalino fractal con geometría simétrica
+         */
+        function drawCrystalSnowflake(x, y, radius, rotation, alpha, branches = 6, seed = 0.5, glow = false) {
+            ctx.save();
+            ctx.translate(x, y);
+            ctx.rotate(rotation);
+            ctx.strokeStyle = `rgba(224, 242, 254, ${alpha})`;
+            ctx.lineWidth = Math.max(1, radius * 0.075);
+            ctx.lineCap = 'round';
+
+            if (glow) {
+                ctx.shadowColor = '#38bdf8';
+                ctx.shadowBlur = 12;
+            }
+
+            const armCount = branches;
+            const subPos1 = 0.42 + (seed * 0.14);
+            const subPos2 = 0.72 + (seed * 0.1);
+            const subLen1 = radius * (0.34 + seed * 0.14);
+            const subLen2 = radius * (0.22 + seed * 0.1);
+
+            for (let i = 0; i < armCount; i++) {
+                ctx.rotate((Math.PI * 2) / armCount);
+
+                // Eje principal de la rama
+                ctx.beginPath();
+                ctx.moveTo(0, 0);
+                ctx.lineTo(0, -radius);
+                ctx.stroke();
+
+                // Ramificaciones laterales internas
+                ctx.beginPath();
+                ctx.moveTo(0, -radius * subPos1);
+                ctx.lineTo(-subLen1 * 0.65, -radius * subPos1 - subLen1 * 0.65);
+                ctx.moveTo(0, -radius * subPos1);
+                ctx.lineTo(subLen1 * 0.65, -radius * subPos1 - subLen1 * 0.65);
+                ctx.stroke();
+
+                // Ramificaciones laterales externas
+                ctx.beginPath();
+                ctx.moveTo(0, -radius * subPos2);
+                ctx.lineTo(-subLen2 * 0.65, -radius * subPos2 - subLen2 * 0.65);
+                ctx.moveTo(0, -radius * subPos2);
+                ctx.lineTo(subLen2 * 0.65, -radius * subPos2 - subLen2 * 0.65);
+                ctx.stroke();
+            }
+
+            // Núcleo hexagonal central
+            ctx.beginPath();
+            ctx.arc(0, 0, radius * 0.14, 0, Math.PI * 2);
+            ctx.fillStyle = `rgba(255, 255, 255, ${alpha})`;
+            ctx.fill();
+
+            ctx.restore();
+        }
+
+        /**
+         * Genera un copo de cristal especial en la posición indicada
+         */
+        function spawnInteractiveFlake(x, y, showWish = false) {
+            crystalFlakes.push({
+                x,
+                y,
+                radius: Math.random() * 14 + 14,
+                vy: Math.random() * 0.9 + 0.45,
+                vx: (Math.random() - 0.5) * 0.6,
+                rotation: Math.random() * Math.PI * 2,
+                rotSpeed: (Math.random() - 0.5) * 0.025,
+                alpha: 1,
+                life: 1,
+                decay: 0.0028,
+                branches: 6,
+                seed: Math.random()
+            });
+
+            createdByUser++;
+            createdCountEl.textContent = createdByUser;
+
+            if (showWish) {
+                showWishBubble();
+            }
+        }
+
+        let lastWishTime = 0;
+        function showWishBubble() {
+            const now = Date.now();
+            if (now - lastWishTime < 1800) return;
+            lastWishTime = now;
+
+            const msg = WISH_MESSAGES[Math.floor(Math.random() * WISH_MESSAGES.length)];
+            wishContainer.innerHTML = `
+                <div class="wish-toast mx-auto px-4 py-2.5 rounded-2xl bg-sky-950/85 border border-sky-300/45 text-sky-100 text-xs sm:text-sm font-bold text-center shadow-xl backdrop-blur-md">
+                    ${msg}
+                </div>
+            `;
+        }
+
+        // Interacción táctil y con ratón
+        let isPointerDown = false;
+        let lastTrailTime = 0;
+
+        canvas.addEventListener('pointerdown', (e) => {
+            isPointerDown = true;
+            spawnInteractiveFlake(e.clientX, e.clientY, true);
+        });
+
+        canvas.addEventListener('pointermove', (e) => {
+            if (!isPointerDown) return;
+            const now = Date.now();
+            if (now - lastTrailTime > 75) {
+                lastTrailTime = now;
+                spawnInteractiveFlake(e.clientX, e.clientY, false);
+            }
+        });
+
+        window.addEventListener('pointerup', () => {
+            isPointerDown = false;
+        });
+
+        // Controles del panel inferior
+        densitySlider.addEventListener('input', () => {
+            targetCount = Number(densitySlider.value);
+            if (targetCount < 65) densityLabel.textContent = 'Suave';
+            else if (targetCount < 145) densityLabel.textContent = 'Media';
+            else densityLabel.textContent = 'Intensa';
+        });
+
+        windSlider.addEventListener('input', () => {
+            windSpeed = Number(windSlider.value);
+            const abs = Math.abs(windSpeed);
+            if (abs < 0.3) windLabel.textContent = 'Calma';
+            else if (abs < 1.6) windLabel.textContent = windSpeed > 0 ? 'Brisa →' : '← Brisa';
+            else windLabel.textContent = windSpeed > 0 ? 'Fuerte →' : '← Fuerte';
+        });
+
+        btnBlizzard.addEventListener('click', () => {
+            for (let i = 0; i < 16; i++) {
+                setTimeout(() => {
+                    const rx = Math.random() * width;
+                    const ry = Math.random() * (height * 0.65) + 40;
+                    spawnInteractiveFlake(rx, ry, i === 0);
+                }, i * 45);
+            }
+        });
+
+        btnAurora.addEventListener('click', () => {
+            skyThemeIndex = (skyThemeIndex + 1) % SKY_THEMES.length;
+            document.body.style.background = SKY_THEMES[skyThemeIndex];
+        });
+
+        // Bucle principal de animación
+        function animate() {
+            ctx.clearRect(0, 0, width, height);
+
+            // Ajustar cantidad de copos ambientales dinámicamente
+            while (ambientFlakes.length < targetCount) {
+                ambientFlakes.push(createAmbientFlake(true));
+            }
+            if (ambientFlakes.length > targetCount) {
+                ambientFlakes.splice(targetCount);
+            }
+
+            // Dibujar y actualizar copos ambientales
+            for (const f of ambientFlakes) {
+                f.driftOffset += f.driftSpeed;
+                f.y += f.vy;
+                f.x += windSpeed + Math.sin(f.driftOffset) * 0.55;
+                f.rotation += f.rotSpeed;
+
+                if (f.isDetailed) {
+                    drawCrystalSnowflake(f.x, f.y, f.r * 3.1, f.rotation, f.alpha * 0.9, f.branches, f.seed, false);
+                } else {
+                    ctx.beginPath();
+                    ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+                    ctx.fillStyle = `rgba(240, 249, 255, ${f.alpha})`;
+                    ctx.fill();
+                }
+
+                if (f.y > height + 15) {
+                    f.y = -12;
+                    f.x = Math.random() * width;
+                }
+                if (f.x > width + 15) f.x = -10;
+                if (f.x < -15) f.x = width + 10;
+            }
+
+            // Dibujar y actualizar copos interactivos creados por el usuario
+            for (let i = crystalFlakes.length - 1; i >= 0; i--) {
+                const c = crystalFlakes[i];
+                c.y += c.vy;
+                c.x += c.vx + windSpeed * 0.65;
+                c.rotation += c.rotSpeed;
+                c.life -= c.decay;
+
+                if (c.life <= 0 || c.y > height + 40) {
+                    crystalFlakes.splice(i, 1);
+                    continue;
+                }
+
+                drawCrystalSnowflake(c.x, c.y, c.radius, c.rotation, c.life, c.branches, c.seed, true);
+            }
+
+            requestAnimationFrame(animate);
+        }
+
+        window.addEventListener('resize', () => {
+            width = window.innerWidth;
+            height = window.innerHeight;
+            canvas.width = width;
+            canvas.height = height;
+        });
+
+        animate();
+    </script>
+</body>
+</html>
